@@ -8,6 +8,8 @@ import type { Track } from './tracks/track.js';
 import type { RequestStatus, TrackWithContext } from './models/trackWithContext.js';
 import type { CatalogConfig, ExpandedCatalogConfig } from './models/catalogConfig.js';
 import { createCatalog, EMPTY_CATALOG_HASH, type Catalog } from './tracks/catalog.js';
+import { updateStoreCatalogConfig } from './db/storeRepository.js';
+import { createRunExclusive } from './runExclusive.js';
 
 type PlaySource = 'request' | 'fallback';
 
@@ -43,12 +45,14 @@ export interface StoreOptions {
     now?: () => number;
     /** 0 이상 1 미만의 난수를 돌려주는 함수입니다. 폴백 곡을 무작위로 고르는 동작을 테스트할 때 활용할 수 있습니다. */
     random?: () => number;
+    /** DB에 저장된 카탈로그 설정입니다. 있으면 이 설정으로 카탈로그를 다시 만듭니다. */
+    catalogConfig?: CatalogConfig | null;
 }
 
 /**
- * 매장 하나의 상태와 규칙입니다. 서버를 재시작하면 초기화됩니다.
- * 검사와 변경 사이에 await를 두지 않으면 Node의 싱글 스레드 덕분에 락 없이도 안전하므로,
- * 이 클래스의 메서드는 모두 동기로 유지합니다.
+ * 매장 하나의 상태와 규칙입니다. 카탈로그 설정은 DB에 저장되어 재시작 후에도 유지되고, 그 밖의 상태는 재시작하면 초기화됩니다.
+ * 검사와 변경 사이에 await를 두지 않으면 Node의 싱글 스레드 덕분에 락 없이도 안전하므로, 이 클래스의 메서드는 동기로 유지합니다.
+ * DB에 저장해야 하는 setCatalogConfig만 비동기이며, 매장마다 한 번에 하나씩 실행합니다.
  */
 export class Store {
     readonly id: string;
@@ -60,6 +64,8 @@ export class Store {
 
     /** 현재 카탈로그입니다. 설정하기 전이면 null이며, 이때는 블랙리스트에 걸리는 곡이 없고 모든 곡이 카탈로그 밖입니다. */
     private catalog: Catalog | null = null;
+    /** setCatalogConfig를 한 번에 하나씩 실행해서 DB와 메모리의 마지막 설정이 어긋나지 않게 합니다. */
+    private readonly runExclusive = createRunExclusive();
     private queue: QueueEntryServer[] = [];
     private nowPlaying: NowPlayingEntryServer | null = null;
     /** 곡별로 마지막에 재생이 시작된 시각입니다. */
@@ -82,6 +88,9 @@ export class Store {
         this.trackCooldownMs = options.trackCooldownMs;
         this.now = options.now ?? Date.now;
         this.random = options.random ?? Math.random;
+        if (options.catalogConfig) {
+            this.catalog = createCatalog(trackLibrary, artistLibrary, options.catalogConfig);
+        }
     }
 
     /** 새 관리자 토큰을 발급하고, 이전에 발급한 토큰은 무효로 만듭니다. 비밀번호 확인은 호출하는 쪽에서 마쳐야 합니다. */
@@ -98,11 +107,15 @@ export class Store {
     /**
      * PUT /admin/catalog/config: 형식이 검증된 설정으로 카탈로그를 만든 뒤에 상태를 바꿉니다.
      * 기준곡이나 블랙리스트의 곡, 아티스트가 라이브러리에 없거나 기준곡이 블랙리스트에 걸리면 CatalogConfigError를 던지며, 이때 상태는 바뀌지 않습니다.
+     * 설정을 DB에 먼저 저장하고, 성공하면 상태를 바꾸므로 저장에 실패하면 상태는 바뀌지 않습니다.
      * 대기열, 재생 중인 곡, 곡 쿨타임은 그대로 둡니다.
      */
-    setCatalogConfig(config: CatalogConfig): Pick<Catalog, 'status' | 'candidateCount'> & { tracks: TrackWithContext[] } {
+    async setCatalogConfig(config: CatalogConfig): Promise<Pick<Catalog, 'status' | 'candidateCount'> & { tracks: TrackWithContext[] }> {
         const catalog = createCatalog(this.trackLibrary, this.artistLibrary, config);
-        this.catalog = catalog;
+        await this.runExclusive(this.id, async () => {
+            await updateStoreCatalogConfig(this.id, config);
+            this.catalog = catalog;
+        });
         return { tracks: this.getCatalog(), status: catalog.status, candidateCount: catalog.candidateCount };
     }
 

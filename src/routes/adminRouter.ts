@@ -19,8 +19,8 @@ adminRouter.post('/login', async (req, res) => {
 
 adminRouter.use(requireAdmin);
 
-adminRouter.put('/catalog/config', (req, res) => {
-    res.json(res.locals.store.setCatalogConfig(parseCatalogConfig(req.body)));
+adminRouter.put('/catalog/config', async (req, res) => {
+    res.json(await res.locals.store.setCatalogConfig(parseCatalogConfig(req.body)));
 });
 
 adminRouter.post('/catalog/preview', (req, res) => {

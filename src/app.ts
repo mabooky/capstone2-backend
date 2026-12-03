@@ -41,6 +41,7 @@ async function createStores(
         name: row.name,
         adminPasswordHash: row.admin_password_hash,
         trackCooldownMs: cooldownMin * 60_000,
+        catalogConfig: row.catalog_config,
     }));
 }
 
