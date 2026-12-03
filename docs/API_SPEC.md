@@ -118,7 +118,7 @@ type NowPlayingEntry = {
 };
 ```
 
-매장 응답에 포함된 곡은 모두 `TrackWithContext`입니다. 카탈로그, 검색 결과, `GET /state`의 `nowPlaying`과 `queue`, `POST /queue`와 `PUT /admin/now-playing`의 응답, `GET /admin/fallback-track`의 곡이 해당합니다. 매장과 무관한 `GET /api/me/requests`의 곡, 카탈로그에 속하지 않은 후보를 보여 주는 `GET /admin/catalog/preview`의 곡, 설정의 내용을 보여 주는 `GET /catalog/config`의 기준곡(`seedTracks`)과 블랙리스트 곡(`blacklist.tracks`)만 `requestStatus`와 `myRating`이 없는 `Track`입니다. `requestStatus` 값에 따른 화면 처리 기준은 다음과 같습니다.
+매장 응답에 포함된 곡은 모두 `TrackWithContext`입니다. 카탈로그, 검색 결과, `GET /state`의 `nowPlaying`과 `queue`, `POST /queue`와 `PUT /admin/now-playing`의 응답, `GET /admin/fallback-track`의 곡이 해당합니다. 매장과 무관한 `GET /api/me/requests`의 곡, 카탈로그에 속하지 않은 후보를 보여 주는 `POST /admin/catalog/preview`의 곡, 설정의 내용을 보여 주는 `GET /catalog/config`의 기준곡(`seedTracks`)과 블랙리스트 곡(`blacklist.tracks`)만 `requestStatus`와 `myRating`이 없는 `Track`입니다. `requestStatus` 값에 따른 화면 처리 기준은 다음과 같습니다.
 
 | `requestStatus` | 화면 처리 |
 |---|---|
@@ -172,8 +172,9 @@ type NowPlayingEntry = {
 | 409 Conflict | `MY_REQUEST_PENDING` | 본인이 신청한 곡이 아직 대기열에 있습니다. 해당 곡의 재생이 시작되면 다시 신청할 수 있습니다. |
 | 409 Conflict | `NOT_NEXT_IN_QUEUE` | 재생을 보고한 곡이 대기열의 맨 앞 곡이 아닙니다. |
 | 409 Conflict | `NOT_NOW_PLAYING` | 지금 재생 중이 아니고 평가한 적도 없는 곡에는 새로 평가할 수 없습니다. |
-| 409 Conflict | `NO_TRACKS` | 재생할 수 있는 곡이 없습니다. 가드레일에 곡이 하나도 없는 경우입니다. |
+| 409 Conflict | `NO_TRACKS` | 재생할 수 있는 곡이 없습니다. 카탈로그에 곡이 하나도 없는 경우입니다. |
 | 429 Too Many Requests | `TRACK_COOLDOWN` | 해당 곡이 최근 30분 이내에 재생되었습니다. `retryAfterSec`이 포함됩니다. |
+| 500 Internal Server Error | `INTERNAL_ERROR` | 서버에서 예상하지 못한 오류가 발생했습니다. DB 저장이나 조회에 실패한 경우를 포함합니다. 잠시 후 다시 시도해 주십시오. |
 | 502 Bad Gateway | `KAKAO_UNAVAILABLE` | 카카오 서버와 통신하지 못했습니다. 잠시 후 다시 시도해 주십시오. |
 
 
@@ -696,7 +697,7 @@ type TrackRequestEntry = {
 };
 ```
 
-- 이력에는 **접수된 신청만** 기록됩니다. 쿨타임이나 가드레일 등으로 거절된 신청은 남지 않습니다.
+- 이력에는 **접수된 신청만** 기록됩니다. 쿨타임, 블랙리스트, 카탈로그 밖의 곡 등으로 거절된 신청은 남지 않습니다.
 - 재생되었는지 여부는 이력에 포함되지 않습니다.
 - `total`은 조건(`storeId`)에 맞는 전체 건수이며, `requests`는 현재 페이지의 결과입니다. `offset`이 `total` 이상이면 에러가 아니라 빈 `requests`를 반환합니다.
 - `limit`이 허용 범위를 벗어나거나 `offset`이 음수이거나 `storeId`의 형식이 올바르지 않으면 400 Bad Request(`INVALID_INPUT`)가 반환됩니다.
@@ -789,7 +790,7 @@ type TrackRequestEntry = {
 ```
 
 - `seedTrackIds`는 22자리 영숫자 Spotify ID의 배열입니다. 중복을 제거한 뒤 서로 다른 기준곡이 **최소 3곡, 최대 `n`곡**이어야 합니다.
-- 데이터셋에 없거나 감정 좌표가 유효하지 않은 기준곡이 하나라도 있으면 400 Bad Request(`INVALID_INPUT`)입니다.
+- 데이터셋에 없는 기준곡이 하나라도 있으면 400 Bad Request(`INVALID_INPUT`)입니다.
 - 영역은 기준곡 좌표의 볼록 껍질(Convex Hull)에 반지름 0.1의 원형 버퍼를 적용한 모양입니다. 기준곡이 일직선이면 캡슐 모양, 모두 같은 좌표이면 원이 됩니다.
 
 #### mode: range (범위 방식)
@@ -825,11 +826,11 @@ type TrackRequestEntry = {
 - `n`은 필수이며 1~100 범위의 정수입니다. 영역 안에서 뽑을 곡 수입니다.
 - `randomSeed`는 필수이며 0 이상 4294967296 미만의 정수입니다. 클라이언트가 정하며, 서버는 이 값과 곡 ID로 후보마다 점수를 매겨 낮은 곡부터 뽑습니다. 값이 없거나 범위를 벗어나거나 정수가 아니면 400 Bad Request(`INVALID_INPUT`)입니다.
 - 알 수 없는 필드와 `mode`가 없거나 알 수 없는 값이면 400 Bad Request(`INVALID_INPUT`)입니다.
-- 영역의 경계는 포함합니다. 부동소수점 오차는 `1e-12`까지 허용하며, [-1, 1] 공간 밖에 좌표가 있는 곡은 제외합니다.
+- 영역의 경계는 포함합니다. 부동소수점 오차는 `1e-12`까지 허용합니다.
 - 곡은 다음과 같이 뽑습니다. 영역 안의 곡에서 블랙리스트에 걸린 곡을 뺀 것이 후보입니다. 후보마다 `randomSeed`와 곡 ID로 정해지는 점수를 매겨 낮은 곡부터 뽑습니다. `seeds` 방식은 기준곡을 반드시 포함하고, 나머지를 후보에서 이 순서대로 중복 없이 채웁니다. `range` 방식은 후보 전체에서 뽑습니다. 결과의 순서도 이 점수순입니다.
 - 영역 밖의 곡으로 부족한 수를 채우지 않습니다. 후보가 `n`곡보다 적으면 있는 만큼만 반환합니다.
 - 같은 요청(`randomSeed` 포함)을 보내면 곡 데이터가 바뀌지 않는 한 항상 같은 곡이 같은 순서로 뽑힙니다. 다른 곡을 뽑고 싶으면 `randomSeed`를 바꿔서 요청해 주십시오. 미리보기(`POST /admin/catalog/preview`)로 본 결과를 그대로 확정하려면 같은 요청 본문으로 `PUT /admin/catalog/config`를 호출합니다.
-- 요청이 올바르지 않으면 400이 반환되고 기존 카탈로그와 설정은 그대로 유지됩니다.
+- 요청이 올바르지 않으면 400이 반환되고 기존 카탈로그와 설정은 그대로 유지됩니다. 설정을 DB에 저장하지 못하면 500 Internal Server Error(`INTERNAL_ERROR`)가 반환되며, 이때도 기존 카탈로그와 설정은 그대로 유지됩니다.
 - 성공하면 설정이 DB에 저장되고, 카탈로그가 새 곡들로 교체되며 `catalogHash`가 바뀝니다. 이미 대기열에 들어간 곡, 재생 중인 곡, 곡 쿨타임은 유지됩니다. 대기열의 곡은 새 카탈로그에 없거나 블랙리스트에 걸려도 순서대로 재생됩니다.
 
 응답 `200 OK` (`CatalogResult<TrackWithContext>`):
@@ -920,11 +921,11 @@ type TrackRequestEntry = {
 
 ### GET /admin/fallback-track
 
-대기열이 비어 있을 때 자동으로 재생할 곡을 한 곡 받아옵니다. 가드레일 전체에서 **지금 신청 가능한 곡**(대기 중인 곡, 재생 중인 곡, 최근 30분 이내에 재생된 곡을 제외한 곡) 중 무작위로 선택합니다. 신청 가능한 곡이 없으면 가장 오래전에 재생된 곡을 반환합니다.
+대기열이 비어 있을 때 자동으로 재생할 곡을 한 곡 받아옵니다. 카탈로그 전체에서 **지금 신청 가능한 곡**(대기 중인 곡, 재생 중인 곡, 최근 30분 이내에 재생된 곡을 제외한 곡) 중 무작위로 선택합니다. 신청 가능한 곡이 없으면 가장 오래전에 재생된 곡을 반환합니다.
 
 - 응답은 `TrackWithContext` 객체 하나입니다. 신청할 수 있는 곡이 없어 가장 오래전에 재생된 곡을 반환하는 경우에는 `requestStatus`가 `available`이 아닐 수 있습니다. 관리자 응답에서는 `myRating`이 항상 `null`입니다.
 - 서버의 상태를 변경하지 않습니다. 반환된 곡을 재생하려면 이어서 `PUT /admin/now-playing`으로 보고해야 합니다.
-- 가드레일에 곡이 하나도 없으면 409 Conflict(`NO_TRACKS`)가 반환됩니다.
+- 카탈로그에 곡이 하나도 없으면 409 Conflict(`NO_TRACKS`)가 반환됩니다.
 
 응답 `200 OK`:
 ```json
@@ -1049,7 +1050,6 @@ Spotify 로그인(OAuth PKCE)과 토큰 관리는 Frontend에서 직접 처리�
 
 | 항목 | 상태 |
 |---|---|
-| 곡 메타데이터(제목, 아티스트, 이미지) | 코어 담당 팀원이 데이터를 다시 제공할 예정입니다. 필드 구조는 변경되지 않습니다. |
 | 추천 방식 | 영역 안에서 블랙리스트에 걸린 곡을 뺀 뒤 클라이언트가 정한 `randomSeed`로 결정되는 순서대로 뽑는 방식이며, 곡 좌표는 ReccoBeats의 Valence/Energy를 사용합니다. 세부 구현이 바뀌어도 API 구조는 동일합니다. |
 | 곡 쿨타임 30분 | 서버 환경변수입니다. 값이 변경되어도 API 구조는 동일합니다. |
 | 카카오 `redirectUri` | 개발 환경과 배포 환경의 값을 Frontend와 Backend가 합의해 서버 환경변수와 카카오 콘솔에 일치시켜야 합니다. |
