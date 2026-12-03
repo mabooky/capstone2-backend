@@ -1,4 +1,4 @@
-import type { Rating, TrackRatingRow } from '../db/trackRatingRepository.js';
+import { upsertTrackRating, type Rating, type TrackRatingRow } from '../db/trackRatingRepository.js';
 import { createRunExclusive } from '../runExclusive.js';
 
 /** 고객이 매장에서 곡에 남긴 평가를 메모리에 올려 두고 조회하고 저장하는 도구입니다. 모든 매장이 하나를 공유합니다. */
@@ -17,13 +17,8 @@ function keyOf(storeId: string, userId: string, trackId: string): string {
     return `${storeId}\0${userId}\0${trackId}`;
 }
 
-/**
- * 읽어 둔 평가 행으로 만드는 메모리 평가 모음입니다. 직접 DB에 접속하지 않고, 저장은 받은 persist 함수에 맡깁니다.
- */
-export function createTrackRatingsFrom(
-    rows: readonly TrackRatingRow[],
-    persist: (storeId: string, userId: string, trackId: string, rating: Rating) => Promise<void>,
-): TrackRatings {
+/** 읽어 둔 평가 행으로 메모리 평가 모음을 만듭니다. 저장은 trackRatingRepository로 DB에 합니다. */
+export function createTrackRatingsFrom(rows: readonly TrackRatingRow[]): TrackRatings {
     const ratings = new Map<string, Rating>(
         rows.map(row => [keyOf(row.store_id, row.user_id, row.track_spotify_id), row.rating]),
     );
@@ -37,7 +32,7 @@ export function createTrackRatingsFrom(
         set(storeId: string, userId: string, trackId: string, rating: Rating): Promise<void> {
             const key = keyOf(storeId, userId, trackId);
             return runExclusive(key, async () => {
-                await persist(storeId, userId, trackId, rating);
+                await upsertTrackRating(storeId, userId, trackId, rating);
                 ratings.set(key, rating);
             });
         },
