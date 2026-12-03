@@ -1,14 +1,22 @@
 import { murmur3 } from '../murmur3.js';
-import { CatalogConfigError, compileBlacklistPredicate, type CatalogConfig } from '../models/catalogConfig.js';
+import { CatalogConfigError, type Blacklist, type CatalogConfig } from '../models/catalogConfig.js';
 import type { ArtistLibrary } from '../artists/artistLibrary.js';
 import type { Track } from './track.js';
 import type { TrackLibrary } from './trackLibrary.js';
 
-/** 카탈로그를 만든 결과입니다. candidateCount는 기준곡을 포함한 영역 안의 고유 후보 곡 수이며, 블랙리스트에 걸린 곡은 세지 않습니다. */
-export type CatalogResult = {
-    tracks: Track[];
-    status: 'complete' | 'insufficient-candidates' | 'empty';
-    candidateCount: number;
+/** 설정으로 만든 카탈로그입니다. 만든 뒤에는 바뀌지 않습니다. */
+export type Catalog = {
+    readonly config: CatalogConfig;
+    readonly tracks: readonly Track[];
+    readonly status: 'complete' | 'insufficient-candidates' | 'empty';
+    /** 기준곡을 포함한 영역 안의 고유 후보 곡 수이며, 블랙리스트에 걸린 곡은 세지 않습니다. */
+    readonly candidateCount: number;
+    /** 곡 목록(순서 포함)에서 계산한 8자리 16진수 해시입니다. 목록이 같으면 같은 값입니다. */
+    readonly hash: string;
+    /** 곡이 카탈로그에 있는지 확인합니다. */
+    has(trackId: string): boolean;
+    /** 곡 자신이나 참여 아티스트 중 한 명이라도 블랙리스트에 있는지 확인합니다. */
+    isBlacklisted(track: Track): boolean;
 };
 
 type Point = { valence: number; arousal: number };
@@ -61,6 +69,21 @@ function inBufferedHull(p: Point, polygon: Point[]): boolean {
     return polygon.some((a, i) => segmentDistance(p, a, polygon[(i + 1) % polygon.length]) <= BUFFER + EPS);
 }
 
+/** 곡의 ID를 순서대로 쉼표로 이어 해시합니다. Spotify ID에는 쉼표가 없어서 서로 다른 목록이 같은 문자열이 될 수 없습니다. */
+function hashCatalog(tracks: readonly Track[]): string {
+    return murmur3(tracks.map(track => track.id).join(',')).toString(16).padStart(8, '0');
+}
+
+/** 카탈로그를 설정하지 않은 매장의 해시입니다. 빈 곡 목록의 해시입니다. */
+export const EMPTY_CATALOG_HASH = hashCatalog([]);
+
+/** 곡 자신의 ID가 있거나 참여 아티스트 중 한 명이라도 블랙리스트에 있으면 true를 돌려주는 판정 함수를 만듭니다. */
+function compileBlacklistPredicate(blacklist: Blacklist): (track: Track) => boolean {
+    const trackIds = new Set(blacklist.trackSpotifyIds);
+    const artistIds = new Set(blacklist.artistSpotifyIds);
+    return track => trackIds.has(track.id) || track.artistIds.some(id => artistIds.has(id));
+}
+
 /** 곡마다 randomSeed와 곡 ID로 점수(32비트 해시)를 매겨 낮은 순으로 정렬합니다. 점수가 같으면 곡 ID순이며, 곡의 입력 순서와 무관합니다. */
 function rankByScore(tracks: readonly Track[], randomSeed: number): Track[] {
     return tracks
@@ -77,7 +100,7 @@ function rankByScore(tracks: readonly Track[], randomSeed: number): Track[] {
  * 영역 안의 곡에서 블랙리스트에 걸린 곡을 뺀 것이 후보입니다.
  * 후보를 randomSeed로 정한 점수순으로 정렬해 앞의 곡을 뽑으므로, 같은 입력은 항상 같은 결과입니다.
  */
-export function recommendCatalog(trackLibrary: TrackLibrary, artistLibrary: ArtistLibrary, config: CatalogConfig): CatalogResult {
+export function createCatalog(trackLibrary: TrackLibrary, artistLibrary: ArtistLibrary, config: CatalogConfig): Catalog {
     const { blacklist } = config;
     if (blacklist.trackSpotifyIds.some(id => trackLibrary.get(id) === undefined)) {
         throw new CatalogConfigError('블랙리스트에 등록되지 않은 곡이 있습니다.');
@@ -107,9 +130,14 @@ export function recommendCatalog(trackLibrary: TrackLibrary, artistLibrary: Arti
     const others = rankByScore(candidates.filter(t => !seedIds.has(t.id)), config.randomSeed).slice(0, config.n - seeds.length);
     const tracks = rankByScore([...seeds, ...others], config.randomSeed);
 
+    const trackIds = new Set(tracks.map(track => track.id));
     return {
+        config,
         tracks,
-        candidateCount: candidates.length,
         status: tracks.length === 0 ? 'empty' : tracks.length < config.n ? 'insufficient-candidates' : 'complete',
+        candidateCount: candidates.length,
+        hash: hashCatalog(tracks),
+        has: trackId => trackIds.has(trackId),
+        isBlacklisted,
     };
 }

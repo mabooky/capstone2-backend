@@ -39,7 +39,7 @@
 Spotify ID로 중복 제거 후 기준곡을 확보하고 나머지를 균등 무작위 비복원 추출한다.
 결과도 무작위 순서로 반환하며 부족분을 영역 밖 곡으로 채우지 않는다.
 후보 부족과 0곡을 구분하는 결과 상태를 제공한다. 미등록·좌표 무효 기준곡 요청은 거부한다.
-공식 서비스는 `src/tracks/catalogRecommendation.ts` → 메모리 곡 라이브러리 → Store → `/admin/catalog/config`로 연결했다.
+공식 서비스는 `src/tracks/catalog.ts` → 메모리 곡 라이브러리 → Store → `/admin/catalog/config`로 연결했다.
 기존 단일 기준점 요청은 제거했으며, 서버 시작 직후 카탈로그는 비어 있다. 영역 요청은 결과 상태를 포함한 객체를 반환한다.
 영역 미리보기도 기존 GET 경로에서 mode 쿼리로 지원하며 공개 `/catalog`는 기존 배열 응답을 유지한다.
 세부 입력·출력과 GET `/catalog/config`의 추가 `region` 필드는 [API 명세](docs/API_SPEC.md)를 따른다.
@@ -58,7 +58,7 @@ Spotify ID로 중복 제거 후 기준곡을 확보하고 나머지를 균등 �
 | 구역 | 현재 구현·책임 |
 |---|---|
 | `src/index.ts`, `src/app.ts` | dotenv 로딩, 시작 시 곡 라이브러리 초기화, Express 앱·매장 구성·라우팅 |
-| `src/tracks/trackLibrary.ts`, `src/db/trackRepository.ts`, `src/tracks/catalogRecommendation.ts` | `trackRepository`가 `tracks_v3`를 조회하고 `app.ts`가 시작 시 한 번 라이브러리를 만든다. A 영역 추천·곡 조회·검색 제공 |
+| `src/tracks/trackLibrary.ts`, `src/db/trackRepository.ts`, `src/tracks/catalog.ts` | `trackRepository`가 `tracks_v3`를 조회하고 `app.ts`가 시작 시 한 번 라이브러리를 만든다. A 영역 추천·곡 조회·검색 제공 |
 | `src/store.ts` | 매장별 영역 설정·카탈로그·대기열·재생 상태·쿨타임·관리자 토큰. 현재 모두 메모리 상태 |
 | `src/routes/`, `src/middleware.ts`, `src/models/` | 매장·관리자 API, 입력·권한 검사, 서비스 Track 타입 |
 | `src/music/algorithm/`, `integration/`, `db/001~003` | 기존 5모델 추천, 실험 파일 어댑터, 주입형 SQL 저장소·서비스, 연구 계열 스키마·VIEW |

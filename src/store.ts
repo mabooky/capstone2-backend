@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from './errors.js';
-import { murmur3 } from './murmur3.js';
 import type { TrackLibrary } from './tracks/trackLibrary.js';
 import type { AlbumLibrary } from './albums/albumLibrary.js';
 import type { ArtistLibrary } from './artists/artistLibrary.js';
 import type { TrackRatings } from './tracks/trackRatings.js';
 import type { Track } from './tracks/track.js';
 import type { RequestStatus, TrackWithContext } from './models/trackWithContext.js';
-import { compileBlacklistPredicate, type CatalogConfig, type ExpandedCatalogConfig } from './models/catalogConfig.js';
-import { recommendCatalog, type CatalogResult } from './tracks/catalogRecommendation.js';
+import type { CatalogConfig, ExpandedCatalogConfig } from './models/catalogConfig.js';
+import { createCatalog, EMPTY_CATALOG_HASH, type Catalog } from './tracks/catalog.js';
 
 type PlaySource = 'request' | 'fallback';
 
@@ -46,11 +45,6 @@ export interface StoreOptions {
     random?: () => number;
 }
 
-/** 카탈로그 곡의 spotifyId를 순서대로 쉼표로 이어 해시합니다. (Spotify ID에는 쉼표가 없어서 서로 다른 목록이 같은 문자열이 될 수 없습니다.) */
-function hashCatalog(catalog: Track[]): string {
-    return murmur3(catalog.map(track => track.id).join(',')).toString(16).padStart(8, '0');
-}
-
 /**
  * 매장 하나의 상태와 규칙입니다. 서버를 재시작하면 초기화됩니다.
  * 검사와 변경 사이에 await를 두지 않으면 Node의 싱글 스레드 덕분에 락 없이도 안전하므로,
@@ -64,15 +58,8 @@ export class Store {
     private readonly now: () => number;
     private readonly random: () => number;
 
-    /** 현재 카탈로그를 만든 설정입니다. 설정하기 전이면 null입니다. */
-    private catalogConfig: CatalogConfig | null = null;
-    /** 현재 설정의 블랙리스트에 곡이 걸리는지 판정합니다. 설정하기 전에는 어떤 곡도 걸리지 않습니다. */
-    private isBlacklisted: (track: Track) => boolean = () => false;
-    /** 현재 카탈로그입니다. 서버를 시작한 직후에는 영역을 설정하기 전이므로 비어 있습니다. */
-    private catalog: Track[] = [];
-    private catalogIds: Set<string> = new Set();
-    /** 카탈로그의 곡 목록(순서 포함)에서 계산한 8자리 16진수 해시입니다. 목록이 같으면 같은 값입니다. */
-    private catalogHash: string = hashCatalog([]);
+    /** 현재 카탈로그입니다. 설정하기 전이면 null이며, 이때는 블랙리스트에 걸리는 곡이 없고 모든 곡이 카탈로그 밖입니다. */
+    private catalog: Catalog | null = null;
     private queue: QueueEntryServer[] = [];
     private nowPlaying: NowPlayingEntryServer | null = null;
     /** 곡별로 마지막에 재생이 시작된 시각입니다. */
@@ -113,25 +100,22 @@ export class Store {
      * 기준곡이나 블랙리스트의 곡, 아티스트가 라이브러리에 없거나 기준곡이 블랙리스트에 걸리면 CatalogConfigError를 던지며, 이때 상태는 바뀌지 않습니다.
      * 대기열, 재생 중인 곡, 곡 쿨타임은 그대로 둡니다.
      */
-    setCatalogConfig(config: CatalogConfig): Omit<CatalogResult, 'tracks'> & { tracks: TrackWithContext[] } {
-        const result = recommendCatalog(this.trackLibrary, this.artistLibrary, config);
-        this.catalogConfig = config;
-        this.isBlacklisted = compileBlacklistPredicate(config.blacklist);
-        this.catalog = result.tracks;
-        this.catalogIds = new Set(this.catalog.map(track => track.id));
-        this.catalogHash = hashCatalog(this.catalog);
-        return { ...result, tracks: this.getCatalog() };
+    setCatalogConfig(config: CatalogConfig): Pick<Catalog, 'status' | 'candidateCount'> & { tracks: TrackWithContext[] } {
+        const catalog = createCatalog(this.trackLibrary, this.artistLibrary, config);
+        this.catalog = catalog;
+        return { tracks: this.getCatalog(), status: catalog.status, candidateCount: catalog.candidateCount };
     }
 
     /** 미리보기: 설정으로 만들어질 카탈로그를 돌려줍니다. 상태는 바꾸지 않습니다. */
-    previewCatalog(input: CatalogConfig): CatalogResult {
-        return recommendCatalog(this.trackLibrary, this.artistLibrary, input);
+    previewCatalog(config: CatalogConfig): Pick<Catalog, 'tracks' | 'status' | 'candidateCount'> {
+        const catalog = createCatalog(this.trackLibrary, this.artistLibrary, config);
+        return { tracks: catalog.tracks, status: catalog.status, candidateCount: catalog.candidateCount };
     }
 
     /** GET /catalog/config: 현재 설정의 곡 ID와 아티스트 ID를 객체로 펼쳐 돌려줍니다. 설정하기 전이면 null입니다. */
     getCatalogConfig(): ExpandedCatalogConfig | null {
-        const config = this.catalogConfig;
-        if (config === null) return null;
+        if (this.catalog === null) return null;
+        const { config } = this.catalog;
         // 설정할 때 같은 라이브러리로 기준곡과 블랙리스트의 곡, 아티스트가 모두 있는지 확인했으므로 get이 undefined를 돌려주지 않습니다.
         const blacklist = {
             tracks: config.blacklist.trackSpotifyIds.map(id => this.trackLibrary.get(id)!),
@@ -153,8 +137,8 @@ export class Store {
     statusOf(track: Track): RequestStatus {
         if (this.nowPlaying?.track.id === track.id) return 'now-playing';
         if (this.queue.some(entry => entry.track.id === track.id)) return 'already-queued';
-        if (this.isBlacklisted(track)) return 'blacklisted';
-        if (!this.catalogIds.has(track.id)) return 'out-of-catalog';
+        if (this.catalog?.isBlacklisted(track)) return 'blacklisted';
+        if (!this.catalog?.has(track.id)) return 'out-of-catalog';
         const startedAt = this.playedAt.get(track.id);
         if (startedAt !== undefined && this.now() - startedAt < this.trackCooldownMs) return 'recently-played';
         return 'available';
@@ -178,14 +162,14 @@ export class Store {
 
     /** GET /catalog: preserves the sampled order, adding only request status. */
     getCatalog(userId?: string): TrackWithContext[] {
-        return this.catalog.map(track => this.withContext(track, userId));
+        return (this.catalog?.tracks ?? []).map(track => this.withContext(track, userId));
     }
 
     /** GET /state: 재생 중인 곡과 대기열 전체입니다. userId가 신청한 곡에는 mine이 true입니다. */
     getState(userId?: string): StoreState {
         return {
             serverTime: this.now(),
-            catalogHash: this.catalogHash,
+            catalogHash: this.catalog?.hash ?? EMPTY_CATALOG_HASH,
             nowPlaying: this.nowPlaying && this.toNowPlayingEntry(this.nowPlaying, userId),
             queue: this.queue.map(entry => ({
                 queueId: entry.queueId,
@@ -233,10 +217,10 @@ export class Store {
         // ---- 검사 ----
         const track = this.trackLibrary.get(id);
         if (!track) throw new ApiError(404, 'TRACK_NOT_FOUND', '등록되지 않은 곡입니다.');
-        if (this.isBlacklisted(track)) {
+        if (this.catalog?.isBlacklisted(track)) {
             throw new ApiError(403, 'BLACKLISTED', '이 매장에서 제외한 곡입니다.');
         }
-        if (!this.catalogIds.has(id)) {
+        if (!this.catalog?.has(id)) {
             throw new ApiError(403, 'OUT_OF_CATALOG', '현재 카탈로그에 없는 곡입니다.');
         }
         const status = this.statusOf(track);
@@ -289,10 +273,10 @@ export class Store {
             source = 'request';
             takeFromQueue = true;
         } else {
-            if (this.isBlacklisted(track)) {
+            if (this.catalog?.isBlacklisted(track)) {
                 throw new ApiError(403, 'BLACKLISTED', '이 매장에서 제외한 곡입니다.');
             }
-            if (!this.catalogIds.has(id)) {
+            if (!this.catalog?.has(id)) {
                 throw new ApiError(403, 'OUT_OF_CATALOG', '현재 카탈로그에 없는 곡입니다.');
             }
             source = 'fallback';
@@ -311,11 +295,12 @@ export class Store {
      * 지금 신청할 수 있는 곡 중에서 무작위로 고르고, 없으면 카탈로그에서 가장 오래전에 재생된 곡을 돌려줍니다.
      */
     getFallbackTrack(): TrackWithContext {
-        const available = this.catalog.filter(track => this.statusOf(track) === 'available');
+        const tracks = this.catalog?.tracks ?? [];
+        const available = tracks.filter(track => this.statusOf(track) === 'available');
         if (available.length > 0) return this.withContext(available[Math.floor(this.random() * available.length)]);
 
         let oldest: Track | undefined;
-        for (const track of this.catalog) {
+        for (const track of tracks) {
             const startedAt = this.playedAt.get(track.id);
             if (startedAt === undefined) continue;
             if (oldest === undefined || startedAt < this.playedAt.get(oldest.id)!) oldest = track;

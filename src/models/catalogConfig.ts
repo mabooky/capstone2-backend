@@ -26,13 +26,6 @@ export type ExpandedCatalogConfig =
 /** Blacklist의 ID를 같은 순서의 객체로 펼친 것입니다. */
 export type ExpandedBlacklist = { tracks: Track[]; artists: Artist[] };
 
-/** 곡 자신의 ID가 있거나 참여 아티스트 중 한 명이라도 블랙리스트에 있으면 true를 돌려주는 판정 함수를 만듭니다. */
-export function compileBlacklistPredicate(blacklist: Blacklist): (track: Track) => boolean {
-    const trackIds = new Set(blacklist.trackSpotifyIds);
-    const artistIds = new Set(blacklist.artistSpotifyIds);
-    return track => trackIds.has(track.id) || track.artistIds.some(id => artistIds.has(id));
-}
-
 /** 값이 [-1, 1] 범위의 유한한 숫자인지 확인합니다. */
 export function isValidCoordinate(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value) && value >= -1 && value <= 1;
