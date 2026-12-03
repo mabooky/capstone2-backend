@@ -9,15 +9,15 @@ export class CatalogConfigError extends Error {}
  * randomSeed는 클라이언트가 정하는 0 이상 2^32 미만의 정수이며, 같은 설정은 항상 같은 카탈로그를 만듭니다.
  */
 export type CatalogConfig =
-    | { mode: 'seeds'; seedTrackSpotifyIds: string[]; blacklist: Blacklist; n: number; randomSeed: number }
+    | { mode: 'seeds'; seedTrackIds: string[]; blacklist: Blacklist; n: number; randomSeed: number }
     | { mode: 'range'; valenceMin: number; valenceMax: number; energyMin: number; energyMax: number; blacklist: Blacklist; n: number; randomSeed: number };
 
 /** 카탈로그에서 제외할 곡과 아티스트입니다. 아티스트를 제외하면 그 아티스트가 참여한 곡을 모두 제외합니다. */
-export type Blacklist = { trackSpotifyIds: string[]; artistSpotifyIds: string[] };
+export type Blacklist = { trackIds: string[]; artistIds: string[] };
 
 /**
  * CatalogConfig의 곡 ID와 아티스트 ID를 객체로 펼친 것입니다. GET /catalog/config가 이 형식으로 응답합니다.
- * 기준곡 방식의 seedTrackSpotifyIds가 같은 순서의 seedTracks로, blacklist가 ExpandedBlacklist로 바뀌는 것 말고는 CatalogConfig와 같습니다.
+ * 기준곡 방식의 seedTrackIds가 같은 순서의 seedTracks로, blacklist가 ExpandedBlacklist로 바뀌는 것 말고는 CatalogConfig와 같습니다.
  */
 export type ExpandedCatalogConfig =
     | { mode: 'seeds'; seedTracks: Track[]; blacklist: ExpandedBlacklist; n: number; randomSeed: number }
@@ -46,14 +46,14 @@ function parseBlacklist(value: unknown): Blacklist {
         invalid('blacklist 객체가 필요합니다.');
     }
     const r = value as Record<string, unknown>;
-    if (Object.keys(r).some(key => !['trackSpotifyIds', 'artistSpotifyIds'].includes(key))) {
+    if (Object.keys(r).some(key => !['trackIds', 'artistIds'].includes(key))) {
         invalid('지원하지 않는 blacklist 필드입니다.');
     }
-    if (!isSpotifyIdArray(r.trackSpotifyIds)) invalid('blacklist.trackSpotifyIds는 22자리 Spotify ID 배열이어야 합니다.');
-    if (!isSpotifyIdArray(r.artistSpotifyIds)) invalid('blacklist.artistSpotifyIds는 22자리 Spotify ID 배열이어야 합니다.');
+    if (!isSpotifyIdArray(r.trackIds)) invalid('blacklist.trackIds는 22자리 Spotify ID 배열이어야 합니다.');
+    if (!isSpotifyIdArray(r.artistIds)) invalid('blacklist.artistIds는 22자리 Spotify ID 배열이어야 합니다.');
     return {
-        trackSpotifyIds: [...new Set(r.trackSpotifyIds)],
-        artistSpotifyIds: [...new Set(r.artistSpotifyIds)],
+        trackIds: [...new Set(r.trackIds)],
+        artistIds: [...new Set(r.artistIds)],
     };
 }
 
@@ -79,14 +79,14 @@ export function parseCatalogConfig(value: unknown): CatalogConfig {
     const blacklist = parseBlacklist(r.blacklist);
 
     if (r.mode === 'seeds') {
-        if (Object.keys(r).some(key => !['mode', 'seedTrackSpotifyIds', 'blacklist', 'n', 'randomSeed'].includes(key))) {
+        if (Object.keys(r).some(key => !['mode', 'seedTrackIds', 'blacklist', 'n', 'randomSeed'].includes(key))) {
             invalid('지원하지 않는 영역 입력 필드입니다.');
         }
-        if (!isSpotifyIdArray(r.seedTrackSpotifyIds)) invalid('seedTrackSpotifyIds는 22자리 Spotify ID 배열이어야 합니다.');
-        const seedTrackSpotifyIds = [...new Set(r.seedTrackSpotifyIds)];
-        if (seedTrackSpotifyIds.length < 3) invalid('서로 다른 기준곡이 3곡 이상 필요합니다.');
-        if (seedTrackSpotifyIds.length > n) invalid('기준곡 수는 n을 초과할 수 없습니다.');
-        return { mode: 'seeds', seedTrackSpotifyIds, blacklist, n, randomSeed };
+        if (!isSpotifyIdArray(r.seedTrackIds)) invalid('seedTrackIds는 22자리 Spotify ID 배열이어야 합니다.');
+        const seedTrackIds = [...new Set(r.seedTrackIds)];
+        if (seedTrackIds.length < 3) invalid('서로 다른 기준곡이 3곡 이상 필요합니다.');
+        if (seedTrackIds.length > n) invalid('기준곡 수는 n을 초과할 수 없습니다.');
+        return { mode: 'seeds', seedTrackIds, blacklist, n, randomSeed };
     }
 
     if (r.mode === 'range') {

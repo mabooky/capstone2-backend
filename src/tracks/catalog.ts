@@ -79,9 +79,9 @@ export const EMPTY_CATALOG_HASH = hashCatalog([]);
 
 /** 곡 자신의 ID가 있거나 참여 아티스트 중 한 명이라도 블랙리스트에 있으면 true를 돌려주는 판정 함수를 만듭니다. */
 function compileBlacklistPredicate(blacklist: Blacklist): (track: Track) => boolean {
-    const trackIds = new Set(blacklist.trackSpotifyIds);
-    const artistIds = new Set(blacklist.artistSpotifyIds);
-    return track => trackIds.has(track.id) || track.artistIds.some(id => artistIds.has(id));
+    const blacklistedTrackIds = new Set(blacklist.trackIds);
+    const blacklistedArtistIds = new Set(blacklist.artistIds);
+    return track => blacklistedTrackIds.has(track.id) || track.artistIds.some(id => blacklistedArtistIds.has(id));
 }
 
 /** 곡마다 randomSeed와 곡 ID로 점수(32비트 해시)를 매겨 낮은 순으로 정렬합니다. 점수가 같으면 곡 ID순이며, 곡의 입력 순서와 무관합니다. */
@@ -102,16 +102,16 @@ function rankByScore(tracks: readonly Track[], randomSeed: number): Track[] {
  */
 export function createCatalog(trackLibrary: TrackLibrary, artistLibrary: ArtistLibrary, config: CatalogConfig): Catalog {
     const { blacklist } = config;
-    if (blacklist.trackSpotifyIds.some(id => trackLibrary.get(id) === undefined)) {
+    if (blacklist.trackIds.some(id => trackLibrary.get(id) === undefined)) {
         throw new CatalogConfigError('블랙리스트에 등록되지 않은 곡이 있습니다.');
     }
-    if (blacklist.artistSpotifyIds.some(id => artistLibrary.get(id) === undefined)) {
+    if (blacklist.artistIds.some(id => artistLibrary.get(id) === undefined)) {
         throw new CatalogConfigError('블랙리스트에 등록되지 않은 아티스트가 있습니다.');
     }
     const isBlacklisted = compileBlacklistPredicate(blacklist);
 
     const seeds: Track[] = config.mode === 'seeds'
-        ? config.seedTrackSpotifyIds.map(id => {
+        ? config.seedTrackIds.map(id => {
             const track = trackLibrary.get(id);
             if (!track) throw new CatalogConfigError('등록되지 않은 기준곡이 있습니다.');
             if (isBlacklisted(track)) throw new CatalogConfigError('블랙리스트에 걸린 기준곡이 있습니다.');

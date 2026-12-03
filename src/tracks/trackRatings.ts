@@ -20,7 +20,7 @@ function keyOf(storeId: string, userId: string, trackId: string): string {
 /** 읽어 둔 평가 행으로 메모리 평가 모음을 만듭니다. 저장은 trackRatingRepository로 DB에 합니다. */
 export function createTrackRatingsFrom(rows: readonly TrackRatingRow[]): TrackRatings {
     const ratings = new Map<string, Rating>(
-        rows.map(row => [keyOf(row.store_id, row.user_id, row.track_spotify_id), row.rating]),
+        rows.map(row => [keyOf(row.store_id, row.user_id, row.track_id), row.rating]),
     );
     const runExclusive = createRunExclusive();
 

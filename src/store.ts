@@ -131,12 +131,12 @@ export class Store {
         const { config } = this.catalog;
         // 설정할 때 같은 라이브러리로 기준곡과 블랙리스트의 곡, 아티스트가 모두 있는지 확인했으므로 get이 undefined를 돌려주지 않습니다.
         const blacklist = {
-            tracks: config.blacklist.trackSpotifyIds.map(id => this.trackLibrary.get(id)!),
-            artists: config.blacklist.artistSpotifyIds.map(id => this.artistLibrary.get(id)!),
+            tracks: config.blacklist.trackIds.map(id => this.trackLibrary.get(id)!),
+            artists: config.blacklist.artistIds.map(id => this.artistLibrary.get(id)!),
         };
         if (config.mode === 'range') return { ...config, blacklist };
-        const { seedTrackSpotifyIds, ...rest } = config;
-        return { ...rest, seedTracks: seedTrackSpotifyIds.map(id => this.trackLibrary.get(id)!), blacklist };
+        const { seedTrackIds, ...rest } = config;
+        return { ...rest, seedTracks: seedTrackIds.map(id => this.trackLibrary.get(id)!), blacklist };
     }
 
     /** DELETE /admin/queue/:queueId: 대기열에서 곡을 제거합니다. 재생된 것이 아니므로 곡 쿨타임은 적용하지 않습니다. */

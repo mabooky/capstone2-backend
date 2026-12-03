@@ -1,4 +1,4 @@
-# 스마트 주크박스 MVP — API 명세 (v20261123)
+# 스마트 주크박스 MVP — API 명세 (v20261203)
 
 이 문서는 Frontend 개발을 위한 API 계약서입니다. 모든 엔드포인트, 데이터 타입, 에러 코드, 예시 응답을 이 문서 하나에서 확인할 수 있습니다.
 
@@ -77,24 +77,24 @@ type TrackWithContext = Track & {
 // 점주가 설정하는 카탈로그 생성 조건입니다. PUT /admin/catalog/config와 POST /admin/catalog/preview가 이 형식을 받습니다.
 // randomSeed는 클라이언트가 정하는 0 이상 2^32 미만의 정수이며, 같은 요청은 같은 카탈로그를 만듭니다.
 type CatalogConfig =
-  | { mode: 'seeds'; seedTrackSpotifyIds: string[]; blacklist: Blacklist; n: number; randomSeed: number }   // 기준곡 방식
+  | { mode: 'seeds'; seedTrackIds: string[]; blacklist: Blacklist; n: number; randomSeed: number }   // 기준곡 방식
   | { mode: 'range'; valenceMin: number; valenceMax: number; energyMin: number; energyMax: number; blacklist: Blacklist; n: number; randomSeed: number };   // 범위 방식
 
 // 카탈로그에서 제외할 곡과 아티스트입니다. 제외할 것이 없으면 빈 배열을 보냅니다.
 type Blacklist = {
-  trackSpotifyIds: string[];    // 제외할 곡의 Spotify ID
-  artistSpotifyIds: string[];   // 제외할 아티스트의 Spotify ID. 이 아티스트가 참여한 곡을 모두 제외합니다.
+  trackIds: string[];    // 제외할 곡의 Spotify ID
+  artistIds: string[];   // 제외할 아티스트의 Spotify ID. 이 아티스트가 참여한 곡을 모두 제외합니다.
 };
 
 // CatalogConfig의 곡 ID와 아티스트 ID를 객체로 펼친 것입니다. GET /catalog/config가 이 형식을 반환합니다.
-// 기준곡 방식의 seedTrackSpotifyIds가 seedTracks로, blacklist가 ExpandedBlacklist로 바뀌는 것 말고는 CatalogConfig와 같습니다.
+// 기준곡 방식의 seedTrackIds가 seedTracks로, blacklist가 ExpandedBlacklist로 바뀌는 것 말고는 CatalogConfig와 같습니다.
 type ExpandedCatalogConfig =
-  | { mode: 'seeds'; seedTracks: Track[]; blacklist: ExpandedBlacklist; n: number; randomSeed: number }    // 기준곡 방식. seedTrackSpotifyIds와 같은 순서
+  | { mode: 'seeds'; seedTracks: Track[]; blacklist: ExpandedBlacklist; n: number; randomSeed: number }    // 기준곡 방식. seedTrackIds와 같은 순서
   | { mode: 'range'; valenceMin: number; valenceMax: number; energyMin: number; energyMax: number; blacklist: ExpandedBlacklist; n: number; randomSeed: number };   // 범위 방식
 
 type ExpandedBlacklist = {
-  tracks: Track[];      // trackSpotifyIds와 같은 순서
-  artists: Artist[];    // artistSpotifyIds와 같은 순서
+  tracks: Track[];      // trackIds와 같은 순서
+  artists: Artist[];    // artistIds와 같은 순서
 };
 
 // PUT /admin/catalog/config는 T가 TrackWithContext, POST /admin/catalog/preview는 T가 Track입니다.
@@ -205,7 +205,7 @@ type NowPlayingEntry = {
 
 - 기준곡(`seedTracks`)과 블랙리스트(`blacklist.tracks`, `blacklist.artists`)가 `Track`, `Artist` 객체로 들어 있으므로, 별도의 조회 없이 제목, 이름, 이미지를 표시할 수 있습니다.
 - 순서는 설정할 때 보낸 ID의 순서이며 중복은 제거된 상태입니다.
-- 설정을 다시 저장하거나 미리보려면 각 객체의 `id`를 모아 `seedTrackSpotifyIds`, `blacklist.trackSpotifyIds`, `blacklist.artistSpotifyIds`로 보내면 됩니다.
+- 설정을 다시 저장하거나 미리보려면 각 객체의 `id`를 모아 `seedTrackIds`, `blacklist.trackIds`, `blacklist.artistIds`로 보내면 됩니다.
 
 응답 `200 OK` (설정 전):
 ```json
@@ -781,14 +781,14 @@ type TrackRequestEntry = {
 ```json
 {
   "mode": "seeds",
-  "seedTrackSpotifyIds": ["0kwrPQkiGVE8KTHalH1uMo", "5nvRWKWqHFMAxAxPTzDr0R", "0Q5VnK2DYzRyfqQRJuUtvi"],
-  "blacklist": { "trackSpotifyIds": ["02wk5BttM0QL38ERjLPQJB"], "artistSpotifyIds": ["6YVMFz59CuY7ngCxTxjpxE"] },
+  "seedTrackIds": ["0kwrPQkiGVE8KTHalH1uMo", "5nvRWKWqHFMAxAxPTzDr0R", "0Q5VnK2DYzRyfqQRJuUtvi"],
+  "blacklist": { "trackIds": ["02wk5BttM0QL38ERjLPQJB"], "artistIds": ["6YVMFz59CuY7ngCxTxjpxE"] },
   "n": 30,
   "randomSeed": 1234567890
 }
 ```
 
-- `seedTrackSpotifyIds`는 22자리 영숫자 Spotify ID의 배열입니다. 중복을 제거한 뒤 서로 다른 기준곡이 **최소 3곡, 최대 `n`곡**이어야 합니다.
+- `seedTrackIds`는 22자리 영숫자 Spotify ID의 배열입니다. 중복을 제거한 뒤 서로 다른 기준곡이 **최소 3곡, 최대 `n`곡**이어야 합니다.
 - 데이터셋에 없거나 감정 좌표가 유효하지 않은 기준곡이 하나라도 있으면 400 Bad Request(`INVALID_INPUT`)입니다.
 - 영역은 기준곡 좌표의 볼록 껍질(Convex Hull)에 반지름 0.1의 원형 버퍼를 적용한 모양입니다. 기준곡이 일직선이면 캡슐 모양, 모두 같은 좌표이면 원이 됩니다.
 
@@ -802,7 +802,7 @@ type TrackRequestEntry = {
   "valenceMax": 0.5,
   "energyMin": -0.2,
   "energyMax": 0.8,
-  "blacklist": { "trackSpotifyIds": [], "artistSpotifyIds": [] },
+  "blacklist": { "trackIds": [], "artistIds": [] },
   "n": 30,
   "randomSeed": 1234567890
 }
@@ -813,10 +813,10 @@ type TrackRequestEntry = {
 
 #### 블랙리스트
 
-- `blacklist`는 두 방식 모두 필수이며, `trackSpotifyIds`와 `artistSpotifyIds`도 필수입니다. 제외할 것이 없으면 빈 배열(`[]`)을 보냅니다. 설정 전체를 교체하므로, 기존 블랙리스트를 유지하려면 항상 현재 블랙리스트 전체를 보내야 합니다.
+- `blacklist`는 두 방식 모두 필수이며, `trackIds`와 `artistIds`도 필수입니다. 제외할 것이 없으면 빈 배열(`[]`)을 보냅니다. 설정 전체를 교체하므로, 기존 블랙리스트를 유지하려면 항상 현재 블랙리스트 전체를 보내야 합니다.
 - 두 배열 모두 22자리 영숫자 Spotify ID의 배열이며, 중복은 제거됩니다. 개수 제한은 없습니다.
 - 데이터셋에 없는 곡이나 아티스트의 ID가 하나라도 있으면 400 Bad Request(`INVALID_INPUT`)입니다.
-- 곡 자신의 ID가 `trackSpotifyIds`에 있거나, 곡의 참여 아티스트(`artistIds`) 중 한 명이라도 `artistSpotifyIds`에 있으면 그 곡은 후보에서 제외됩니다. 피처링으로 참여한 곡도 제외됩니다.
+- 곡 자신의 ID가 `blacklist.trackIds`에 있거나, 곡의 참여 아티스트(`Track.artistIds`) 중 한 명이라도 `blacklist.artistIds`에 있으면 그 곡은 후보에서 제외됩니다. 피처링으로 참여한 곡도 제외됩니다.
 - 기준곡이 블랙리스트에 걸리면(곡 자신 또는 참여 아티스트) 400 Bad Request(`INVALID_INPUT`)입니다.
 - 블랙리스트 때문에 후보가 줄어 `status`가 `insufficient-candidates`나 `empty`가 될 수 있습니다.
 
@@ -890,7 +890,7 @@ type TrackRequestEntry = {
   "valenceMax": 0.5,
   "energyMin": -0.2,
   "energyMax": 0.8,
-  "blacklist": { "trackSpotifyIds": [], "artistSpotifyIds": [] },
+  "blacklist": { "trackIds": [], "artistIds": [] },
   "n": 30,
   "randomSeed": 1234567890
 }

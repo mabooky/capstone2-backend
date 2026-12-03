@@ -37,7 +37,7 @@ export function createMeRouter(trackLibrary: TrackLibrary): express.Router {
         ]);
         // 곡 라이브러리에서 찾을 수 없는 행은 정상적으로는 없지만, 있으면 목록에서 뺍니다.
         const requests = rows.flatMap(row => {
-            const track = trackLibrary.get(row.spotify_id);
+            const track = trackLibrary.get(row.track_id);
             if (track === undefined) return [];
             return [{
                 requestId: row.id,

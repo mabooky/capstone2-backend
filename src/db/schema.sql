@@ -116,7 +116,7 @@ CREATE TABLE IF NOT EXISTS track_requests (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     store_id text NOT NULL REFERENCES stores (id),
-    spotify_id text NOT NULL CHECK (spotify_id ~ '^[0-9A-Za-z]{22}$'),
+    track_id text NOT NULL CHECK (track_id ~ '^[0-9A-Za-z]{22}$'),
     requested_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -126,8 +126,8 @@ CREATE INDEX IF NOT EXISTS track_requests_user_idx ON track_requests (user_id, r
 CREATE TABLE IF NOT EXISTS track_ratings (
     store_id text NOT NULL REFERENCES stores (id),
     user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    track_spotify_id text NOT NULL CHECK (track_spotify_id ~ '^[0-9A-Za-z]{22}$'),
+    track_id text NOT NULL CHECK (track_id ~ '^[0-9A-Za-z]{22}$'),
     rating smallint NOT NULL CHECK (rating IN (-1, 0, 1)),
     rated_at timestamptz NOT NULL DEFAULT now(), -- 현재 평가를 남긴 시각. 평가를 바꿀 때마다 갱신합니다.
-    PRIMARY KEY (store_id, user_id, track_spotify_id)
+    PRIMARY KEY (store_id, user_id, track_id)
 );

@@ -2,14 +2,14 @@ import { pool } from './connectionPool.js';
 
 /** 곡 신청 이력에 한 건을 추가합니다. */
 export async function insertTrackRequest(userId: string, storeId: string, trackId: string): Promise<void> {
-    await pool.query('INSERT INTO track_requests (user_id, store_id, spotify_id) VALUES ($1, $2, $3)', [userId, storeId, trackId]);
+    await pool.query('INSERT INTO track_requests (user_id, store_id, track_id) VALUES ($1, $2, $3)', [userId, storeId, trackId]);
 }
 
 export interface TrackRequestRow {
     id: string;
     store_id: string;
     store_name: string;
-    spotify_id: string;
+    track_id: string;
     requested_at: Date;
 }
 
@@ -23,7 +23,7 @@ export interface TrackRequestQuery {
 /** 사용자의 신청 이력을 최신순으로 읽습니다. 매장 이름도 함께 가져옵니다. */
 export async function findTrackRequestsByUser(userId: string, { storeId, limit, offset }: TrackRequestQuery): Promise<TrackRequestRow[]> {
     const result = await pool.query<TrackRequestRow>(
-        `SELECT r.id, r.store_id, s.name AS store_name, r.spotify_id, r.requested_at
+        `SELECT r.id, r.store_id, s.name AS store_name, r.track_id, r.requested_at
          FROM track_requests r
          JOIN stores s ON s.id = r.store_id
          WHERE r.user_id = $1 AND ($2::text IS NULL OR r.store_id = $2)

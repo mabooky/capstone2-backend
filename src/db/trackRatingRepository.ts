@@ -7,14 +7,14 @@ export type Rating = -1 | 0 | 1;
 export interface TrackRatingRow {
     store_id: string;
     user_id: string;
-    track_spotify_id: string;
+    track_id: string;
     rating: Rating;
 }
 
 /** track_ratings의 모든 평가를 읽어옵니다. */
 export async function findAllTrackRatings(): Promise<TrackRatingRow[]> {
     try {
-        const result = await pool.query<TrackRatingRow>('SELECT store_id, user_id, track_spotify_id, rating FROM track_ratings');
+        const result = await pool.query<TrackRatingRow>('SELECT store_id, user_id, track_id, rating FROM track_ratings');
         return result.rows;
     } catch (error) {
         throw new Error('곡 평가 데이터를 불러오지 못했습니다.', { cause: error });
@@ -24,9 +24,9 @@ export async function findAllTrackRatings(): Promise<TrackRatingRow[]> {
 /** 평가를 저장합니다. 이미 있으면 값을 바꾸고 rated_at을 지금 시각으로 갱신합니다. */
 export async function upsertTrackRating(storeId: string, userId: string, trackId: string, rating: Rating): Promise<void> {
     await pool.query(
-        `INSERT INTO track_ratings (store_id, user_id, track_spotify_id, rating)
+        `INSERT INTO track_ratings (store_id, user_id, track_id, rating)
          VALUES ($1, $2, $3, $4)
-         ON CONFLICT (store_id, user_id, track_spotify_id)
+         ON CONFLICT (store_id, user_id, track_id)
          DO UPDATE SET rating = EXCLUDED.rating, rated_at = now()`,
         [storeId, userId, trackId, rating],
     );
