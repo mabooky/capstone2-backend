@@ -173,7 +173,7 @@ export class Store {
         return this.nowPlaying?.track.id === id;
     }
 
-    /** GET /catalog: preserves the sampled order, adding only request status. */
+    /** GET /catalog: 카탈로그의 순서(재생 수가 많은 순)를 그대로 두고 신청 상태와 평가만 붙입니다. */
     getCatalog(userId?: string): TrackWithContext[] {
         return (this.catalog?.tracks ?? []).map(track => this.withContext(track, userId));
     }

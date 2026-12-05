@@ -302,7 +302,7 @@ null
 
 ### GET /catalog
 
-활성 카탈로그를 카탈로그 설정이 만든 순서(무작위)로 반환합니다. 응답은 `TrackWithContext[]`이며, 모두 카탈로그 안의 곡이므로 `out-of-catalog`와 `blacklisted` 상태는 포함되지 않습니다. 로그인하면 각 곡의 `myRating`에 사용자의 평가가 반영되고, 로그인하지 않았으면 모두 `null`입니다. 점주가 영역을 설정하기 전이거나 영역 안에 곡이 없으면 빈 배열(`[]`)입니다.
+활성 카탈로그를 재생 수(`playCount`)가 많은 순으로 반환합니다. 재생 수가 같으면 곡 ID순입니다. 응답은 `TrackWithContext[]`이며, 모두 카탈로그 안의 곡이므로 `out-of-catalog`와 `blacklisted` 상태는 포함되지 않습니다. 로그인하면 각 곡의 `myRating`에 사용자의 평가가 반영되고, 로그인하지 않았으면 모두 `null`입니다. 점주가 영역을 설정하기 전이거나 영역 안에 곡이 없으면 빈 배열(`[]`)입니다.
 
 카탈로그가 바뀌었는지는 `GET /state`의 `catalogHash`로 감지합니다. 화면을 열 때는 **`GET /state`를 먼저 호출해 `catalogHash`를 저장한 뒤** 이 API를 호출하고, 이후 폴링에서 `catalogHash`가 저장한 값과 달라지면 새 값을 저장하고 이 API를 다시 호출해 주십시오. 신청이 실패한 후에도 다시 호출해 주십시오.
 
@@ -311,20 +311,6 @@ null
 응답 `200 OK`:
 ```json
 [
-  {
-    "id": "0kwrPQkiGVE8KTHalH1uMo",
-    "title": "Super Shy",
-    "artist": "NewJeans",
-    "artistIds": ["6HvZYsbFfjnjFrWF950C9d"],
-    "duration": 154666,
-    "playCount": 924701492,
-    "albumId": "4N1fROq2oeyLGAlQ1C1j18",
-    "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-    "valence": 0.03,
-    "arousal": 0.634,
-    "requestStatus": "available",
-    "myRating": 1
-  },
   {
     "id": "1hciAV5LrrTkRV0g0StZ6h",
     "title": "Butter",
@@ -351,6 +337,20 @@ null
     "valence": -0.298,
     "arousal": 0.564,
     "requestStatus": "now-playing",
+    "myRating": 1
+  },
+  {
+    "id": "0kwrPQkiGVE8KTHalH1uMo",
+    "title": "Super Shy",
+    "artist": "NewJeans",
+    "artistIds": ["6HvZYsbFfjnjFrWF950C9d"],
+    "duration": 154666,
+    "playCount": 924701492,
+    "albumId": "4N1fROq2oeyLGAlQ1C1j18",
+    "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
+    "valence": 0.03,
+    "arousal": 0.634,
+    "requestStatus": "available",
     "myRating": 1
   },
   {
@@ -827,7 +827,7 @@ type TrackRequestEntry = {
 - `randomSeed`는 필수이며 0 이상 4294967296 미만의 정수입니다. 클라이언트가 정하며, 서버는 이 값과 곡 ID로 후보마다 점수를 매겨 낮은 곡부터 뽑습니다. 값이 없거나 범위를 벗어나거나 정수가 아니면 400 Bad Request(`INVALID_INPUT`)입니다.
 - 알 수 없는 필드와 `mode`가 없거나 알 수 없는 값이면 400 Bad Request(`INVALID_INPUT`)입니다.
 - 영역의 경계는 포함합니다. 부동소수점 오차는 `1e-12`까지 허용합니다.
-- 곡은 다음과 같이 뽑습니다. 영역 안의 곡에서 블랙리스트에 걸린 곡을 뺀 것이 후보입니다. 후보마다 `randomSeed`와 곡 ID로 정해지는 점수를 매겨 낮은 곡부터 뽑습니다. `seeds` 방식은 기준곡을 반드시 포함하고, 나머지를 후보에서 이 순서대로 중복 없이 채웁니다. `range` 방식은 후보 전체에서 뽑습니다. 결과의 순서도 이 점수순입니다.
+- 곡은 다음과 같이 뽑습니다. 영역 안의 곡에서 블랙리스트에 걸린 곡을 뺀 것이 후보입니다. 후보마다 `randomSeed`와 곡 ID로 정해지는 점수를 매겨 낮은 곡부터 뽑습니다. `seeds` 방식은 기준곡을 반드시 포함하고, 나머지를 후보에서 이 순서대로 중복 없이 채웁니다. `range` 방식은 후보 전체에서 뽑습니다. 결과는 뽑힌 곡을 재생 수(`playCount`)가 많은 순으로 정렬한 것이며, 재생 수가 같으면 곡 ID순입니다.
 - 영역 밖의 곡으로 부족한 수를 채우지 않습니다. 후보가 `n`곡보다 적으면 있는 만큼만 반환합니다.
 - 같은 요청(`randomSeed` 포함)을 보내면 곡 데이터가 바뀌지 않는 한 항상 같은 곡이 같은 순서로 뽑힙니다. 다른 곡을 뽑고 싶으면 `randomSeed`를 바꿔서 요청해 주십시오. 미리보기(`POST /admin/catalog/preview`)로 본 결과를 그대로 확정하려면 같은 요청 본문으로 `PUT /admin/catalog/config`를 호출합니다.
 - 요청이 올바르지 않으면 400이 반환되고 기존 카탈로그와 설정은 그대로 유지됩니다. 설정을 DB에 저장하지 못하면 500 Internal Server Error(`INTERNAL_ERROR`)가 반환되며, 이때도 기존 카탈로그와 설정은 그대로 유지됩니다.
@@ -837,7 +837,7 @@ type TrackRequestEntry = {
 
 | 필드 | 설명 |
 |---|---|
-| `tracks` | 새 카탈로그입니다. 형식은 `GET /catalog`와 같습니다(`TrackWithContext[]`). 관리자 응답에서는 `myRating`이 항상 `null`입니다. |
+| `tracks` | 새 카탈로그입니다. 형식과 순서는 `GET /catalog`와 같습니다(`TrackWithContext[]`). 관리자 응답에서는 `myRating`이 항상 `null`입니다. |
 | `status` | `complete`는 `n`곡을 모두 채운 경우, `insufficient-candidates`는 후보가 `n`곡보다 적어 일부만 채운 경우, `empty`는 후보가 없어 0곡인 경우입니다. |
 | `candidateCount` | 기준곡을 포함한 영역 안의 고유 후보 곡 수입니다. 블랙리스트에 걸린 곡은 세지 않습니다. |
 

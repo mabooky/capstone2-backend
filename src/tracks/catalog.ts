@@ -13,7 +13,7 @@ export type Catalog = {
     readonly candidateCount: number;
     /** 곡 목록(순서 포함)에서 계산한 8자리 16진수 해시입니다. 목록이 같으면 같은 값입니다. */
     readonly hash: string;
-    /** 곡이 카탈로그에 있는지 확인합니다. */
+    /** 곡이 카탈로그에 있는지 빠르게 확인합니다. 빠른 조회를 위해 내부적으로 Set을 활용합니다. */
     has(trackId: string): boolean;
     /** 곡 자신이나 참여 아티스트 중 한 명이라도 블랙리스트에 있는지 확인합니다. */
     isBlacklisted(track: Track): boolean;
@@ -84,6 +84,11 @@ function compileBlacklistPredicate(blacklist: Blacklist): (track: Track) => bool
     return track => blacklistedTrackIds.has(track.id) || track.artistIds.some(id => blacklistedArtistIds.has(id));
 }
 
+/** 재생 수가 많은 순으로 정렬합니다. 재생 수가 같으면 곡 ID순입니다. */
+function sortByPlayCount(tracks: readonly Track[]): Track[] {
+    return [...tracks].sort((a, b) => b.playCount - a.playCount || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
 /** 곡마다 randomSeed와 곡 ID로 점수(32비트 해시)를 매겨 낮은 순으로 정렬합니다. 점수가 같으면 곡 ID순이며, 곡의 입력 순서와 무관합니다. */
 function rankByScore(tracks: readonly Track[], randomSeed: number): Track[] {
     return tracks
@@ -98,7 +103,7 @@ function rankByScore(tracks: readonly Track[], randomSeed: number): Track[] {
  * - 블랙리스트의 곡이 곡 라이브러리에 없거나, 아티스트가 아티스트 라이브러리에 없는 경우
  * - 기준곡이 곡 라이브러리에 없거나, 블랙리스트에 걸리는 경우
  * 영역 안의 곡에서 블랙리스트에 걸린 곡을 뺀 것이 후보입니다.
- * 후보를 randomSeed로 정한 점수순으로 정렬해 앞의 곡을 뽑으므로, 같은 입력은 항상 같은 결과입니다.
+ * 후보를 randomSeed로 정한 점수순으로 정렬해 앞의 곡을 뽑으므로, 같은 입력은 항상 같은 결과입니다. 결과는 재생 수가 많은 순입니다.
  */
 export function createCatalog(trackLibrary: TrackLibrary, artistLibrary: ArtistLibrary, config: CatalogConfig): Catalog {
     const { blacklist } = config;
@@ -128,7 +133,7 @@ export function createCatalog(trackLibrary: TrackLibrary, artistLibrary: ArtistL
 
     const seedIds = new Set(seeds.map(t => t.id));
     const others = rankByScore(candidates.filter(t => !seedIds.has(t.id)), config.randomSeed).slice(0, config.n - seeds.length);
-    const tracks = rankByScore([...seeds, ...others], config.randomSeed);
+    const tracks = sortByPlayCount([...seeds, ...others]);
 
     const trackIds = new Set(tracks.map(track => track.id));
     return {
