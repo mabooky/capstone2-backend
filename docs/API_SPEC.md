@@ -41,6 +41,7 @@ type Track = {
   playCount: number;       // Spotify 누적 재생 수. 값이 없는 곡은 0
   albumId: string;         // Spotify 앨범 ID
   albumThumbUrl: string | null;  // 64픽셀 앨범 커버. 없으면 null
+  previewUrl: string;      // 30초 미리듣기 MP3 URL
   valence: number;         // [-1, 1]
   arousal: number;         // [-1, 1] 이름은 arousal이지만 값은 Energy입니다.
 };
@@ -227,8 +228,9 @@ null
       "playCount": 924701492,
       "albumId": "4N1fROq2oeyLGAlQ1C1j18",
       "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-      "valence": 0.03,
-      "arousal": 0.634
+      "previewUrl": "https://p.scdn.co/mp3-preview/dab062e2cc708a2680ce84953a3581c5a679a230",
+      "valence": 0.0668,
+      "arousal": 0.4164
     },
     {
       "id": "5nvRWKWqHFMAxAxPTzDr0R",
@@ -239,8 +241,9 @@ null
       "playCount": 1306085031,
       "albumId": "19vSttgdhH7PoAbvXBY7VT",
       "albumThumbUrl": "https://i.scdn.co/image/ab67616d0000485157f5bb0f7a90c35a4bcbb727",
-      "valence": -0.298,
-      "arousal": 0.564
+      "previewUrl": "https://p.scdn.co/mp3-preview/a8d2ab2654b8c5fb01c221ede1d12f22c561a0d6",
+      "valence": -0.335,
+      "arousal": 0.4306
     },
     {
       "id": "0Q5VnK2DYzRyfqQRJuUtvi",
@@ -251,8 +254,9 @@ null
       "playCount": 514867332,
       "albumId": "1AFVTHHm7kKoQ6Rgb25x3p",
       "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048519016f58cc49e6473e1207093",
-      "valence": 0.076,
-      "arousal": 0.418
+      "previewUrl": "https://p.scdn.co/mp3-preview/ffeda0e70f8e10861d42135e1cee1c4ea949e09b",
+      "valence": -0.1996,
+      "arousal": 0.4884
     }
   ],
   "blacklist": {
@@ -266,18 +270,19 @@ null
         "playCount": 304160031,
         "albumId": "4N1fROq2oeyLGAlQ1C1j18",
         "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-        "valence": 0.064,
-        "arousal": 0.3
+        "previewUrl": "https://p.scdn.co/mp3-preview/598e05a7fd20278aca5477e1993b252e8fc97daf",
+        "valence": 0.1116,
+        "arousal": 0.1744
       }
     ],
     "artists": [
       {
         "id": "6YVMFz59CuY7ngCxTxjpxE",
         "name": "aespa",
-        "imageUrl640": "https://i.scdn.co/image/ab6761610000e5eb053bbb910dda6d4ab0618b8b",
-        "imageUrl320": "https://i.scdn.co/image/ab67616100005174053bbb910dda6d4ab0618b8b",
-        "imageUrl160": "https://i.scdn.co/image/ab6761610000f178053bbb910dda6d4ab0618b8b",
-        "monthlyListeners": 10305813
+        "imageUrl640": "https://i.scdn.co/image/ab6761610000e5eb91e32e2cd7196e8cdb14c232",
+        "imageUrl320": "https://i.scdn.co/image/ab6761610000517491e32e2cd7196e8cdb14c232",
+        "imageUrl160": "https://i.scdn.co/image/ab6761610000f17891e32e2cd7196e8cdb14c232",
+        "monthlyListeners": 10360510
       }
     ]
   },
@@ -320,8 +325,9 @@ null
     "playCount": 1524463769,
     "albumId": "0E4HPJE6DPIc2OUmJ8rTP0",
     "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048512a7ffc5834a6a087a8125e1e",
-    "valence": 0.39,
-    "arousal": -0.082,
+    "previewUrl": "https://p.scdn.co/mp3-preview/4d63fe1638aa41592706f835bd076443b09d8afa",
+    "valence": -0.3664,
+    "arousal": 0.4372,
     "requestStatus": "already-queued",
     "myRating": null
   },
@@ -334,8 +340,9 @@ null
     "playCount": 1306085031,
     "albumId": "19vSttgdhH7PoAbvXBY7VT",
     "albumThumbUrl": "https://i.scdn.co/image/ab67616d0000485157f5bb0f7a90c35a4bcbb727",
-    "valence": -0.298,
-    "arousal": 0.564,
+    "previewUrl": "https://p.scdn.co/mp3-preview/a8d2ab2654b8c5fb01c221ede1d12f22c561a0d6",
+    "valence": -0.335,
+    "arousal": 0.4306,
     "requestStatus": "now-playing",
     "myRating": 1
   },
@@ -348,8 +355,9 @@ null
     "playCount": 924701492,
     "albumId": "4N1fROq2oeyLGAlQ1C1j18",
     "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-    "valence": 0.03,
-    "arousal": 0.634,
+    "previewUrl": "https://p.scdn.co/mp3-preview/dab062e2cc708a2680ce84953a3581c5a679a230",
+    "valence": 0.0668,
+    "arousal": 0.4164,
     "requestStatus": "available",
     "myRating": 1
   },
@@ -362,8 +370,9 @@ null
     "playCount": 514867332,
     "albumId": "1AFVTHHm7kKoQ6Rgb25x3p",
     "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048519016f58cc49e6473e1207093",
-    "valence": 0.076,
-    "arousal": 0.418,
+    "previewUrl": "https://p.scdn.co/mp3-preview/ffeda0e70f8e10861d42135e1cee1c4ea949e09b",
+    "valence": -0.1996,
+    "arousal": 0.4884,
     "requestStatus": "recently-played",
     "myRating": 0
   }
@@ -394,7 +403,7 @@ null
 ```json
 {
   "query": "newjeans",
-  "total": 39,
+  "total": 42,
   "tracks": [
     {
       "id": "02wk5BttM0QL38ERjLPQJB",
@@ -405,8 +414,9 @@ null
       "playCount": 304160031,
       "albumId": "4N1fROq2oeyLGAlQ1C1j18",
       "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-      "valence": 0.064,
-      "arousal": 0.3,
+      "previewUrl": "https://p.scdn.co/mp3-preview/598e05a7fd20278aca5477e1993b252e8fc97daf",
+      "valence": 0.1116,
+      "arousal": 0.1744,
       "requestStatus": "blacklisted",
       "myRating": 1
     },
@@ -419,8 +429,9 @@ null
       "playCount": 811524203,
       "albumId": "1HMLpmZAnNyl9pxvOnTovV",
       "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048519d28fd01859073a3ae6ea209",
-      "valence": 0.566,
-      "arousal": 0.87,
+      "previewUrl": "https://p.scdn.co/mp3-preview/7c55950057fc446dc2ce59671dff4fa6b3ef52a7",
+      "valence": 0.4124,
+      "arousal": 0.9168,
       "requestStatus": "out-of-catalog",
       "myRating": -1
     }
@@ -455,8 +466,9 @@ null
       "playCount": 1306085031,
       "albumId": "19vSttgdhH7PoAbvXBY7VT",
       "albumThumbUrl": "https://i.scdn.co/image/ab67616d0000485157f5bb0f7a90c35a4bcbb727",
-      "valence": -0.298,
-      "arousal": 0.564,
+      "previewUrl": "https://p.scdn.co/mp3-preview/a8d2ab2654b8c5fb01c221ede1d12f22c561a0d6",
+      "valence": -0.335,
+      "arousal": 0.4306,
       "requestStatus": "now-playing",
       "myRating": 1
     },
@@ -475,8 +487,9 @@ null
         "playCount": 1524463769,
         "albumId": "0E4HPJE6DPIc2OUmJ8rTP0",
         "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048512a7ffc5834a6a087a8125e1e",
-        "valence": 0.39,
-        "arousal": -0.082,
+        "previewUrl": "https://p.scdn.co/mp3-preview/4d63fe1638aa41592706f835bd076443b09d8afa",
+        "valence": -0.3664,
+        "arousal": 0.4372,
         "requestStatus": "already-queued",
         "myRating": null
       },
@@ -514,8 +527,9 @@ null
     "playCount": 924701492,
     "albumId": "4N1fROq2oeyLGAlQ1C1j18",
     "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-    "valence": 0.03,
-    "arousal": 0.634,
+    "previewUrl": "https://p.scdn.co/mp3-preview/dab062e2cc708a2680ce84953a3581c5a679a230",
+    "valence": 0.0668,
+    "arousal": 0.4164,
     "requestStatus": "already-queued",
     "myRating": 1
   },
@@ -723,8 +737,9 @@ type TrackRequestEntry = {
         "playCount": 924701492,
         "albumId": "4N1fROq2oeyLGAlQ1C1j18",
         "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-        "valence": 0.03,
-        "arousal": 0.634
+        "previewUrl": "https://p.scdn.co/mp3-preview/dab062e2cc708a2680ce84953a3581c5a679a230",
+        "valence": 0.0668,
+        "arousal": 0.4164
       },
       "requestedAt": 1761650010000
     },
@@ -741,8 +756,9 @@ type TrackRequestEntry = {
         "playCount": 1524463769,
         "albumId": "0E4HPJE6DPIc2OUmJ8rTP0",
         "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048512a7ffc5834a6a087a8125e1e",
-        "valence": 0.39,
-        "arousal": -0.082
+        "previewUrl": "https://p.scdn.co/mp3-preview/4d63fe1638aa41592706f835bd076443b09d8afa",
+        "valence": -0.3664,
+        "arousal": 0.4372
       },
       "requestedAt": 1761640000000
     }
@@ -856,8 +872,9 @@ type TrackRequestEntry = {
       "playCount": 924701492,
       "albumId": "4N1fROq2oeyLGAlQ1C1j18",
       "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-      "valence": 0.03,
-      "arousal": 0.634,
+      "previewUrl": "https://p.scdn.co/mp3-preview/dab062e2cc708a2680ce84953a3581c5a679a230",
+      "valence": 0.0668,
+      "arousal": 0.4164,
       "requestStatus": "available",
       "myRating": null
     }
@@ -910,8 +927,9 @@ type TrackRequestEntry = {
       "playCount": 924701492,
       "albumId": "4N1fROq2oeyLGAlQ1C1j18",
       "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-      "valence": 0.03,
-      "arousal": 0.634
+      "previewUrl": "https://p.scdn.co/mp3-preview/dab062e2cc708a2680ce84953a3581c5a679a230",
+      "valence": 0.0668,
+      "arousal": 0.4164
     }
   ],
   "status": "insufficient-candidates",
@@ -938,8 +956,9 @@ type TrackRequestEntry = {
   "playCount": 924701492,
   "albumId": "4N1fROq2oeyLGAlQ1C1j18",
   "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-  "valence": 0.03,
-  "arousal": 0.634,
+  "previewUrl": "https://p.scdn.co/mp3-preview/dab062e2cc708a2680ce84953a3581c5a679a230",
+  "valence": 0.0668,
+  "arousal": 0.4164,
   "requestStatus": "available",
   "myRating": null
 }
@@ -983,8 +1002,9 @@ type TrackRequestEntry = {
       "playCount": 1524463769,
       "albumId": "0E4HPJE6DPIc2OUmJ8rTP0",
       "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048512a7ffc5834a6a087a8125e1e",
-      "valence": 0.39,
-      "arousal": -0.082,
+      "previewUrl": "https://p.scdn.co/mp3-preview/4d63fe1638aa41592706f835bd076443b09d8afa",
+      "valence": -0.3664,
+      "arousal": 0.4372,
       "requestStatus": "now-playing",
       "myRating": null
     },
@@ -1054,7 +1074,7 @@ Spotify 로그인(OAuth PKCE)과 토큰 관리는 Frontend에서 직접 처리�
 | 곡 쿨타임 30분 | 서버 환경변수입니다. 값이 변경되어도 API 구조는 동일합니다. |
 | 카카오 `redirectUri` | 개발 환경과 배포 환경의 값을 Frontend와 Backend가 합의해 서버 환경변수와 카카오 콘솔에 일치시켜야 합니다. |
 | 에러 code 이름 | 초안 상태이며, 합의 후 확정합니다. |
-| 예시의 곡 정보 | 곡의 필드는 실제 DB(`tracks_v4`)의 곡에서 가져온 값입니다. `requestStatus`, `myRating`, 대기열, 시각처럼 서버의 상태와 사용자에 따라 달라지는 값은 예시를 위해 정한 값입니다. |
+| 예시의 곡 정보 | 곡의 필드는 실제 DB(`tracks_v5`)의 곡에서 가져온 값입니다. `requestStatus`, `myRating`, 대기열, 시각처럼 서버의 상태와 사용자에 따라 달라지는 값은 예시를 위해 정한 값입니다. |
 
 ### Frontend 연동 시 확인할 사항
 

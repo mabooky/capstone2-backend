@@ -8,14 +8,14 @@ export interface AlbumLibrary {
     get(id: string): Album | undefined;
 }
 
-/** albums_v4의 행으로 메모리 앨범 라이브러리를 만듭니다. DB에는 접속하지 않습니다. */
+/** albums_v5의 행으로 메모리 앨범 라이브러리를 만듭니다. DB에는 접속하지 않습니다. */
 export function createAlbumLibraryFrom(rows: readonly AlbumRow[]): AlbumLibrary {
-    const byId = new Map<string, Album>(rows.map(row => [row.spotify_id, {
-        id: row.spotify_id,
+    const byId = new Map<string, Album>(rows.map(row => [row.id, {
+        id: row.id,
         name: row.name,
         type: row.type,
         artist: row.artist,
-        artistIds: row.artist_spotify_ids,
+        artistIds: row.artist_ids,
         releaseDate: row.release_date,
         coverUrl640: row.cover_url_640,
         coverUrl300: row.cover_url_300,

@@ -12,21 +12,22 @@ export interface TrackLibrary {
 }
 
 /**
- * tracks_v4의 행으로 메모리 곡 라이브러리를 만듭니다. DB에는 접속하지 않습니다.
+ * tracks_v5의 행으로 메모리 곡 라이브러리를 만듭니다. DB에는 접속하지 않습니다.
  * 좌표가 [-1, 1] 범위의 유한한 숫자가 아니거나 ID가 겹치는 행이 있으면 오류를 던집니다.
- * tracks_v4의 제약상 생길 수 없는 경우이므로, 생겼다면 곡 데이터를 잘못 올린 것입니다.
+ * tracks_v5의 제약상 생길 수 없는 경우이므로, 생겼다면 곡 데이터를 잘못 올린 것입니다.
  */
 export function createTrackLibraryFrom(rows: readonly TrackRow[]): TrackLibrary {
     const tracks: Track[] = [...rows]
         .map(row => ({
-            id: row.spotify_id,
+            id: row.id,
             title: row.title,
             artist: row.artist,
-            artistIds: row.artist_spotify_ids,
+            artistIds: row.artist_ids,
             duration: row.duration_ms,
             playCount: Number(row.play_count),
             albumId: row.album_id,
             albumThumbUrl: row.album_thumb_url,
+            previewUrl: row.preview_url,
             valence: row.valence,
             arousal: row.arousal,
         }))
