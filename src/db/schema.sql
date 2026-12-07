@@ -28,8 +28,6 @@ CREATE TABLE IF NOT EXISTS tracks_v3 (
     musical_mode smallint CHECK (musical_mode IN (0, 1)) -- 0=단조, 1=장조
 );
 
-CREATE INDEX IF NOT EXISTS tracks_v3_artists_idx ON tracks_v3 USING gin (artist_reccobeats_ids);
-
 -- 아래 artists_v4, albums_v4, tracks_v4는 capstone2-data 저장소의 v4/ 스크립트로 올린 새 곡 데이터이며, tracks_v3와는 별개입니다.
 
 -- 아티스트. 곡과 앨범의 artist_spotify_ids가 가리키는 아티스트이며, 블랙리스트 화면에서 이름과 사진을 보여 줄 때 씁니다.
@@ -72,9 +70,6 @@ CREATE TABLE IF NOT EXISTS tracks_v4 (
     valence double precision NOT NULL CHECK (valence BETWEEN -1 AND 1),
     arousal double precision NOT NULL CHECK (arousal BETWEEN -1 AND 1)
 );
-
-CREATE INDEX IF NOT EXISTS tracks_v4_artist_spotify_ids_idx ON tracks_v4 USING gin (artist_spotify_ids);
-CREATE INDEX IF NOT EXISTS tracks_v4_album_id_idx ON tracks_v4 (album_id);
 
 -- 매장. id는 서버가 무작위로 생성하며 고객에게 노출되는 매장 주소에 쓰입니다.
 CREATE TABLE IF NOT EXISTS stores (
