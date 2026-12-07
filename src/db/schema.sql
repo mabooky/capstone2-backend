@@ -4,7 +4,7 @@
 --
 -- 기존 테이블을 바꿀 때는 ALTER를 직접 실행하고 이 파일도 함께 고칩니다.
 
--- 곡. 연주곡, 같은 곡의 여러 버전도 걸러내지 않고 저장하며
+-- v3 곡. 연주곡, 같은 곡의 여러 버전도 걸러내지 않고 저장하며
 -- 서비스에 노출할 곡은 조회할 때 정합니다. 오디오 값은 ReccoBeats 응답 원본입니다.
 CREATE TABLE IF NOT EXISTS tracks_v3 (
     spotify_id text PRIMARY KEY CHECK (spotify_id ~ '^[0-9A-Za-z]{22}$'),
@@ -28,9 +28,7 @@ CREATE TABLE IF NOT EXISTS tracks_v3 (
     musical_mode smallint CHECK (musical_mode IN (0, 1)) -- 0=단조, 1=장조
 );
 
--- 아래 artists_v4, albums_v4, tracks_v4는 capstone2-data 저장소의 v4/ 스크립트로 올린 새 곡 데이터이며, tracks_v3와는 별개입니다.
-
--- 아티스트. 곡과 앨범의 artist_spotify_ids가 가리키는 아티스트이며, 블랙리스트 화면에서 이름과 사진을 보여 줄 때 씁니다.
+-- v4 아티스트. 곡과 앨범의 artist_spotify_ids가 가리키는 아티스트이며, 블랙리스트 화면에서 이름과 사진을 보여 줄 때 씁니다.
 CREATE TABLE IF NOT EXISTS artists_v4 (
     spotify_id text PRIMARY KEY CHECK (spotify_id ~ '^[0-9A-Za-z]{22}$'),
     name text NOT NULL CHECK (btrim(name) <> ''),
@@ -42,7 +40,7 @@ CREATE TABLE IF NOT EXISTS artists_v4 (
     top_track_ids text[] NOT NULL DEFAULT '{}' -- 인기곡의 Spotify 곡 ID를 인기 순으로 담습니다. tracks_v4에 없는 곡도 있을 수 있습니다.
 );
 
--- 앨범. tracks_v4의 곡이 속한 앨범입니다. 커버 이미지는 가로 640, 300, 64픽셀 크기별 URL입니다.
+-- v4 앨범. tracks_v4의 곡이 속한 앨범입니다. 커버 이미지는 가로 640, 300, 64픽셀 크기별 URL입니다.
 CREATE TABLE IF NOT EXISTS albums_v4 (
     spotify_id text PRIMARY KEY CHECK (spotify_id ~ '^[0-9A-Za-z]{22}$'),
     name text NOT NULL CHECK (btrim(name) <> ''),
@@ -55,7 +53,7 @@ CREATE TABLE IF NOT EXISTS albums_v4 (
     cover_url_64 text NOT NULL
 );
     
--- 곡. 서비스에서 추천하고 재생하는 단위입니다.
+-- v4 곡. 서비스에서 추천하고 재생하는 단위입니다.
 -- valence, arousal은 [-1, 1] 범위로 정규화한 값이며, 값이 없는 곡은 저장하지 않습니다.
 CREATE TABLE IF NOT EXISTS tracks_v4 (
     spotify_id text PRIMARY KEY CHECK (spotify_id ~ '^[0-9A-Za-z]{22}$'),
@@ -69,6 +67,57 @@ CREATE TABLE IF NOT EXISTS tracks_v4 (
     album_thumb_url text, -- 목록 화면용 64픽셀 앨범 커버. 조회할 때 앨범 테이블을 조인하지 않도록 곡에 둡니다.
     valence double precision NOT NULL CHECK (valence BETWEEN -1 AND 1),
     arousal double precision NOT NULL CHECK (arousal BETWEEN -1 AND 1)
+);
+
+-- v5 아티스트. 곡과 앨범의 artist_ids가 가리키는 아티스트이며, 블랙리스트 화면에서 이름과 사진을 보여 줄 때 씁니다.
+CREATE TABLE IF NOT EXISTS artists_v5 (
+    id text PRIMARY KEY CHECK (id ~ '^[0-9A-Za-z]{22}$'),
+    name text NOT NULL CHECK (btrim(name) <> ''),
+    -- 프로필 사진입니다. 사진이 없는 아티스트는 640픽셀만 있고, 그 이미지는 앨범 커버일 수 있습니다.
+    image_url_640 text,
+    image_url_320 text,
+    image_url_160 text,
+    monthly_listeners bigint CHECK (monthly_listeners >= 0) -- Spotify 월간 청취자 수. 값이 없으면 NULL
+);
+
+-- v5 앨범. 곡이 속한 앨범이며, 큰 커버 이미지는 여기서 돌려줍니다.
+CREATE TABLE IF NOT EXISTS albums_v5 (
+    id text PRIMARY KEY CHECK (id ~ '^[0-9A-Za-z]{22}$'),
+    name text NOT NULL CHECK (btrim(name) <> ''),
+    type text NOT NULL CHECK (type IN ('album', 'single', 'ep', 'compilation')),
+    artist text NOT NULL CHECK (btrim(artist) <> ''), -- 앨범 아티스트 이름을 ', '로 이은 표시용 문자열
+    artist_ids text[] NOT NULL CHECK (cardinality(artist_ids) > 0), -- artist와 같은 순서
+    release_date date NOT NULL,
+    cover_url_640 text NOT NULL,
+    cover_url_300 text NOT NULL,
+    cover_url_64 text NOT NULL
+);
+
+-- v5 곡. 서비스에서 추천하고 재생하는 단위이며, 재생할 수 있고 오디오 분석에 성공한 곡만 담습니다.
+-- 오디오 특징 9개는 Spotify 미리듣기를 ReccoBeats로 분석한 값입니다.
+-- valence, arousal은 서비스가 쓰는 감정 좌표로, ReccoBeats의 valence, energy(0~1)를 [-1, 1] 범위로 바꾼 값입니다.
+-- 나머지 7개는 ReccoBeats 응답 원본입니다.
+CREATE TABLE IF NOT EXISTS tracks_v5 (
+    id text PRIMARY KEY CHECK (id ~ '^[0-9A-Za-z]{22}$'),
+    title text NOT NULL CHECK (btrim(title) <> ''),
+    artist text NOT NULL CHECK (btrim(artist) <> ''), -- 참여 아티스트 이름을 ', '로 이은 표시용 문자열
+    artist_ids text[] NOT NULL CHECK (cardinality(artist_ids) > 0), -- artist와 같은 순서
+    album_id text NOT NULL REFERENCES albums_v5 (id),
+    album_thumb_url text, -- 목록 화면용 64픽셀 앨범 커버. 앨범 테이블을 조인하지 않으려고 곡에 둠
+    duration_ms integer NOT NULL CHECK (duration_ms >= 0),
+    play_count bigint NOT NULL DEFAULT 0 CHECK (play_count >= 0), -- Spotify 누적 재생 수. 값이 없는 곡은 0
+    preview_url text NOT NULL, -- 30초 미리듣기 MP3. 오디오 특징을 분석한 음원이며, 사용자 미리듣기에도 씁니다.
+
+    -- 이하는 오디오 특징 값입니다.
+    valence double precision NOT NULL CHECK (valence BETWEEN -1 AND 1),
+    arousal double precision NOT NULL CHECK (arousal BETWEEN -1 AND 1), -- ReccoBeats의 energy
+    acousticness double precision NOT NULL CHECK (acousticness BETWEEN 0 AND 1),
+    danceability double precision NOT NULL CHECK (danceability BETWEEN 0 AND 1),
+    instrumentalness double precision NOT NULL CHECK (instrumentalness BETWEEN 0 AND 1),
+    liveness double precision NOT NULL CHECK (liveness BETWEEN 0 AND 1),
+    loudness double precision NOT NULL, -- dB
+    speechiness double precision NOT NULL CHECK (speechiness BETWEEN 0 AND 1),
+    tempo double precision NOT NULL CHECK (tempo >= 0) -- BPM
 );
 
 -- 매장. id는 서버가 무작위로 생성하며 고객에게 노출되는 매장 주소에 쓰입니다.
