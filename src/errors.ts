@@ -9,6 +9,7 @@ export type ErrorCode =
     | 'OUT_OF_CATALOG'
     | 'STORE_NOT_FOUND'
     | 'TRACK_NOT_FOUND'
+    | 'ARTIST_NOT_FOUND'
     | 'QUEUE_ITEM_NOT_FOUND'
     | 'TRACK_ALREADY_QUEUED'
     | 'MY_REQUEST_PENDING'

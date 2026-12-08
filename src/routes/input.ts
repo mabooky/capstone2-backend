@@ -18,15 +18,20 @@ export function queryString(value: unknown, name: string): string {
     return value;
 }
 
-/** 검색 API의 쿼리 파라미터(q, limit, offset)를 읽고 검증합니다. limit은 기본 20, 최대 50이고 offset은 기본 0입니다. */
-export function searchQuery(query: Record<string, unknown>): { q: string; limit: number; offset: number } {
-    const q = queryString(query.q, 'q');
-    if (q.trim() === '') throw invalid('q는 비어 있을 수 없습니다.');
+/** 목록을 나누어 받는 API의 쿼리 파라미터(limit, offset)를 읽고 검증합니다. limit은 기본 20, 최대 50이고 offset은 기본 0입니다. */
+export function pageQuery(query: Record<string, unknown>): { limit: number; offset: number } {
     const limit = queryNumber(query.limit) ?? 20;
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw invalid('limit은 1 이상 50 이하의 정수여야 합니다.');
     const offset = queryNumber(query.offset) ?? 0;
     if (!Number.isInteger(offset) || offset < 0) throw invalid('offset은 0 이상의 정수여야 합니다.');
-    return { q, limit, offset };
+    return { limit, offset };
+}
+
+/** 검색 API의 쿼리 파라미터(q, limit, offset)를 읽고 검증합니다. limit과 offset의 규칙은 pageQuery와 같습니다. */
+export function searchQuery(query: Record<string, unknown>): { q: string; limit: number; offset: number } {
+    const q = queryString(query.q, 'q');
+    if (q.trim() === '') throw invalid('q는 비어 있을 수 없습니다.');
+    return { q, ...pageQuery(query) };
 }
 
 /** 요청 본문에서 필수 문자열 항목을 읽습니다. */

@@ -33,6 +33,11 @@ export interface Library {
      * 같은 단계에서는 라이브러리에 있는 수록곡 중 가장 많이 재생된 곡의 재생 수가 많은 순, 같으면 앨범 ID순입니다. 정규화는 searchTracks와 같습니다.
      */
     searchAlbums(query: string, limit: number, offset: number): { total: number; albums: Album[] };
+    /**
+     * 아티스트가 참여한 곡(피처링 포함) 중 offset부터 limit개를 재생 수가 많은 순, 같으면 곡 ID순으로 돌려줍니다.
+     * total은 참여한 곡 전체의 수입니다. 라이브러리에 없는 아티스트이면 total이 0입니다.
+     */
+    getArtistTracks(id: string, limit: number, offset: number): { total: number; tracks: Track[] };
 }
 
 /** ID순으로 정렬하기 위한 비교 함수입니다. */
@@ -183,6 +188,17 @@ export function createLibraryFrom(
     }));
     const artistKeys: SearchKey[] = artists.map(artist => ({ name: normalize(artist.name), artistNames: [], artist: '' }));
 
+    // 아티스트별 참여 곡입니다. tracks가 ID순이고 sort는 안정 정렬이므로, 재생 수가 같으면 ID순으로 남습니다.
+    const tracksByArtist = new Map<string, Track[]>();
+    for (const track of tracks) {
+        for (const artistId of new Set(track.artistIds)) {
+            const list = tracksByArtist.get(artistId);
+            if (list === undefined) tracksByArtist.set(artistId, [track]);
+            else list.push(track);
+        }
+    }
+    for (const list of tracksByArtist.values()) list.sort((a, b) => b.playCount - a.playCount);
+
     // 앨범의 인기도는 라이브러리에 있는 수록곡 중 가장 많이 재생된 곡의 재생 수입니다. 수록곡이 없으면 0입니다.
     const albumPopularity = new Map<string, number>();
     for (const track of tracks) {
@@ -220,6 +236,11 @@ export function createLibraryFrom(
         searchAlbums(query: string, limit: number, offset: number): { total: number; albums: Album[] } {
             const { total, items } = rankedSearch(albums, albumKeys, album => albumPopularity.get(album.id) ?? 0, query, limit, offset);
             return { total, albums: items };
+        },
+
+        getArtistTracks(id: string, limit: number, offset: number): { total: number; tracks: Track[] } {
+            const list = tracksByArtist.get(id) ?? [];
+            return { total: list.length, tracks: list.slice(offset, offset + limit) };
         },
     };
 }

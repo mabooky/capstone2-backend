@@ -168,6 +168,7 @@ type NowPlayingEntry = {
 | 403 Forbidden | `OUT_OF_CATALOG` | 현재 카탈로그에 없는 곡입니다. |
 | 404 Not Found | `STORE_NOT_FOUND` | 등록되지 않은 `storeId`입니다. |
 | 404 Not Found | `TRACK_NOT_FOUND` | 데이터셋에 등록되지 않은 곡입니다. |
+| 404 Not Found | `ARTIST_NOT_FOUND` | 데이터셋에 등록되지 않은 아티스트입니다. |
 | 404 Not Found | `QUEUE_ITEM_NOT_FOUND` | 존재하지 않는 `queueId`입니다. |
 | 409 Conflict | `TRACK_ALREADY_QUEUED` | 해당 곡이 이미 대기 중이거나 재생 중입니다. |
 | 409 Conflict | `MY_REQUEST_PENDING` | 본인이 신청한 곡이 아직 대기열에 있습니다. 해당 곡의 재생이 시작되면 다시 신청할 수 있습니다. |
@@ -187,7 +188,7 @@ type NowPlayingEntry = {
 | 엔드포인트 | 로그인 |
 |---|---|
 | `GET /`, `GET /catalog/config`, `GET /search/artists`, `GET /search/albums` | 필요하지 않습니다. |
-| `GET /catalog`, `GET /search`, `GET /state`, `GET /me` | 선택입니다. 로그인하면 `mine`, 신청 가능 여부, 곡의 `myRating`에 사용자 정보가 반영됩니다. |
+| `GET /catalog`, `GET /search`, `GET /artists/:id`, `GET /state`, `GET /me` | 선택입니다. 로그인하면 `mine`, 신청 가능 여부, 곡의 `myRating`에 사용자 정보가 반영됩니다. |
 | `POST /queue`, `PUT /ratings/:id`, `DELETE /ratings/:id` | 필수입니다. 로그인하지 않았으면 401 Unauthorized(`CUSTOMER_UNAUTHORIZED`)가 반환됩니다. |
 
 로그인이 선택인 엔드포인트에서 세션 토큰이 없거나 만료되었거나 유효하지 않으면 오류가 아니라 로그인하지 않은 상태로 처리됩니다. 따라서 폴링(`GET /state`)은 세션이 만료되어도 끊기지 않습니다. 로그인 상태는 `GET /me`로 확인해 주십시오.
@@ -525,6 +526,74 @@ null
       "coverUrl640": "https://i.scdn.co/image/ab67616d0000b273fd8b66dfb652411b2e5b35cd",
       "coverUrl300": "https://i.scdn.co/image/ab67616d00001e02fd8b66dfb652411b2e5b35cd",
       "coverUrl64": "https://i.scdn.co/image/ab67616d00004851fd8b66dfb652411b2e5b35cd"
+    }
+  ]
+}
+```
+
+### GET /artists/:id
+
+아티스트 상세 화면을 위해 아티스트 정보와 그 아티스트가 참여한 곡 목록을 반환합니다. 검색 결과에서 아티스트를 선택했을 때 사용합니다.
+
+응답은 `Artist`의 필드에 `totalTracks`와 `tracks`를 더한 객체입니다.
+- `totalTracks`는 아티스트가 참여한 곡 전체의 수이며, `tracks`는 현재 페이지의 곡(`TrackWithContext[]`)입니다.
+- 참여한 곡은 곡의 `artistIds`에 이 아티스트가 들어 있는 곡으로, 피처링으로 참여한 곡도 포함합니다. 아티스트 블랙리스트가 제외하는 곡과 같습니다.
+- 곡은 재생 수(`playCount`)가 많은 순이며, 재생 수가 같으면 곡 ID순입니다.
+- 곡의 `requestStatus`는 `GET /search`와 같이 이 매장의 상태가 반영되므로, 블랙리스트에 걸린 곡은 `blacklisted`, 카탈로그 밖의 곡은 `out-of-catalog`입니다.
+
+| 쿼리 파라미터 | 규칙 |
+|---|---|
+| `limit` | 기본값은 20이며 최대 50입니다. |
+| `offset` | 기본값은 0입니다. |
+
+유의 사항은 다음과 같습니다.
+- `offset`이 `totalTracks` 이상이면 에러가 아니라 빈 `tracks`와 `totalTracks`를 반환합니다. 다음 페이지를 불러올 때에도 아티스트 정보가 함께 반환됩니다.
+- 데이터셋에 없는 아티스트이면 404 Not Found(`ARTIST_NOT_FOUND`), `limit`이 허용 범위를 벗어나거나 `offset`이 음수이면 400 Bad Request(`INVALID_INPUT`)가 반환됩니다.
+
+요청: `GET /artists/6RHTUrRF63xao58xh9FXYJ?limit=2&offset=0`
+
+요청 헤더(선택): `Authorization: Bearer <세션 토큰>`. 로그인하면 각 곡의 `myRating`에 사용자의 평가가 반영되고, 로그인하지 않았으면 모두 `null`입니다.
+
+응답 `200 OK`:
+```json
+{
+  "id": "6RHTUrRF63xao58xh9FXYJ",
+  "name": "IVE",
+  "imageUrl640": "https://i.scdn.co/image/ab6761610000e5eb449a2f7de5ed6d211cf0eee8",
+  "imageUrl320": "https://i.scdn.co/image/ab67616100005174449a2f7de5ed6d211cf0eee8",
+  "imageUrl160": "https://i.scdn.co/image/ab6761610000f178449a2f7de5ed6d211cf0eee8",
+  "monthlyListeners": 6918962,
+  "totalTracks": 137,
+  "tracks": [
+    {
+      "id": "0Q5VnK2DYzRyfqQRJuUtvi",
+      "title": "LOVE DIVE",
+      "artist": "IVE",
+      "artistIds": ["6RHTUrRF63xao58xh9FXYJ"],
+      "duration": 177186,
+      "playCount": 514867332,
+      "albumId": "1AFVTHHm7kKoQ6Rgb25x3p",
+      "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048519016f58cc49e6473e1207093",
+      "previewUrl": "https://p.scdn.co/mp3-preview/ffeda0e70f8e10861d42135e1cee1c4ea949e09b",
+      "valence": -0.1996,
+      "arousal": 0.4884,
+      "requestStatus": "available",
+      "myRating": null
+    },
+    {
+      "id": "6CV6j2xz54thzlrWML3kAW",
+      "title": "After LIKE",
+      "artist": "IVE",
+      "artistIds": ["6RHTUrRF63xao58xh9FXYJ"],
+      "duration": 176973,
+      "playCount": 494668679,
+      "albumId": "4MNb9ii6LzgcCT8PrvdClb",
+      "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048511abe22e6883e5a8b3f4726e2",
+      "previewUrl": "https://p.scdn.co/mp3-preview/eaa3bc88f2a9af609aa49294c2ef49000a6d38b3",
+      "valence": 0.036,
+      "arousal": 0.8654,
+      "requestStatus": "out-of-catalog",
+      "myRating": null
     }
   ]
 }
@@ -1177,6 +1246,7 @@ Spotify 로그인(OAuth PKCE)과 토큰 관리는 Frontend에서 직접 처리�
 - `blacklisted` 상태 표시와 `403 BLACKLISTED` 처리
 - `Artist` 프로필 사진의 크기 선택(필요한 크기가 없을 때 다른 크기나 기본 이미지로 대체)
 - 검색 화면의 곡, 아티스트, 앨범 칩 전환(`GET /search`, `GET /search/artists`, `GET /search/albums`). 기본은 곡입니다.
+- 아티스트 상세 화면(`GET /artists/:id`)의 곡 목록을 `totalTracks`까지 나누어 불러오기
 
 ### 알려진 한계
 
