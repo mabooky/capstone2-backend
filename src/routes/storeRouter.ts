@@ -5,10 +5,10 @@ import { optionalUser, requireUser } from '../middleware.js';
 import type { Library } from '../library/library.js';
 import type { TrackRatings } from '../ratings/trackRatings.js';
 import { adminRouter } from './adminRouter.js';
-import { bodyRating, bodyString, queryNumber, queryString } from './input.js';
+import { bodyRating, bodyString, searchQuery } from './input.js';
 
 /** 매장 하나에 대한 고객용 API입니다. 곡 평가를 확인하고 저장하려면 곡 라이브러리와 평가 모음이 필요합니다. */
-export function createStoreRouter(library: Pick<Library, 'getTrack'>, trackRatings: TrackRatings): express.Router {
+export function createStoreRouter(library: Pick<Library, 'getTrack' | 'searchArtists' | 'searchAlbums'>, trackRatings: TrackRatings): express.Router {
     const storeRouter = express.Router({ mergeParams: true });
 
     storeRouter.get('/', (req, res) => {
@@ -26,9 +26,19 @@ export function createStoreRouter(library: Pick<Library, 'getTrack'>, trackRatin
     });
 
     storeRouter.get('/search', optionalUser, (req, res) => {
-        const q = queryString(req.query.q, 'q');
-        const result = res.locals.store.search(q, queryNumber(req.query.limit), queryNumber(req.query.offset), res.locals.user?.id);
-        res.json({ query: q, ...result });
+        const { q, limit, offset } = searchQuery(req.query);
+        res.json({ query: q, ...res.locals.store.search(q, limit, offset, res.locals.user?.id) });
+    });
+
+    // 아티스트와 앨범에는 매장이나 사용자에 따라 달라지는 값이 없으므로 로그인을 확인하지 않습니다.
+    storeRouter.get('/search/artists', (req, res) => {
+        const { q, limit, offset } = searchQuery(req.query);
+        res.json({ query: q, ...library.searchArtists(q, limit, offset) });
+    });
+
+    storeRouter.get('/search/albums', (req, res) => {
+        const { q, limit, offset } = searchQuery(req.query);
+        res.json({ query: q, ...library.searchAlbums(q, limit, offset) });
     });
 
     // 로그인은 선택입니다. 로그인하지 않았으면 모든 항목의 mine이 false이고 모든 곡의 myRating이 null입니다.

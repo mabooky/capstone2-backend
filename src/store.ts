@@ -214,17 +214,11 @@ export class Store {
         };
     }
 
-    /** GET /search: 전체 곡에서 검색합니다. 블랙리스트에 걸린 곡에는 blacklisted, 그 밖에 카탈로그 밖의 곡에는 out-of-catalog 상태가 붙습니다. */
-    search(query: string, limit: number = 20, offset: number = 0, userId?: string): { total: number; tracks: TrackWithContext[] } {
-        if (query.trim() === '') {
-            throw new ApiError(400, 'INVALID_INPUT', 'q는 비어 있을 수 없습니다.');
-        }
-        if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
-            throw new ApiError(400, 'INVALID_INPUT', 'limit은 1 이상 50 이하의 정수여야 합니다.');
-        }
-        if (!Number.isInteger(offset) || offset < 0) {
-            throw new ApiError(400, 'INVALID_INPUT', 'offset은 0 이상의 정수여야 합니다.');
-        }
+    /**
+     * GET /search: 전체 곡에서 검색합니다. 블랙리스트에 걸린 곡에는 blacklisted, 그 밖에 카탈로그 밖의 곡에는 out-of-catalog 상태가 붙습니다.
+     * 검색어와 limit, offset은 라우터에서 검증된 값이어야 합니다.
+     */
+    search(query: string, limit: number, offset: number, userId?: string): { total: number; tracks: TrackWithContext[] } {
         const { total, tracks } = this.library.searchTracks(query, limit, offset);
         return { total, tracks: tracks.map(track => this.withContext(track, userId)) };
     }

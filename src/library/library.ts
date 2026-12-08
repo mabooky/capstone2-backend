@@ -23,6 +23,16 @@ export interface Library {
      * 비교할 때는 대소문자, 전각과 반각(NFKC), 연속된 공백의 차이를 무시합니다.
      */
     searchTracks(query: string, limit: number, offset: number): { total: number; tracks: Track[] };
+    /**
+     * 이름에서 검색어를 찾습니다. 정확히 일치, 검색어로 시작, 검색어가 들어 있음 순으로 돌려주며,
+     * 같은 단계에서는 월간 청취자 수가 많은 순(값이 없으면 뒤), 같으면 아티스트 ID순입니다. 정규화는 searchTracks와 같습니다.
+     */
+    searchArtists(query: string, limit: number, offset: number): { total: number; artists: Artist[] };
+    /**
+     * 앨범 이름과 앨범 아티스트에서 검색어를 찾습니다. 단계는 searchTracks의 제목 자리에 앨범 이름을 넣은 것과 같고,
+     * 같은 단계에서는 라이브러리에 있는 수록곡 중 가장 많이 재생된 곡의 재생 수가 많은 순, 같으면 앨범 ID순입니다. 정규화는 searchTracks와 같습니다.
+     */
+    searchAlbums(query: string, limit: number, offset: number): { total: number; albums: Album[] };
 }
 
 /** ID순으로 정렬하기 위한 비교 함수입니다. */
@@ -92,24 +102,51 @@ function normalize(text: string): string {
     return text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-/** 검색에 쓰려고 곡마다 미리 정규화해 둔 문자열입니다. */
+/** 검색에 쓰려고 곡, 앨범, 아티스트마다 미리 정규화해 둔 문자열입니다. */
 type SearchKey = {
-    title: string;
-    /** 참여 아티스트 각각의 이름입니다. 아티스트 라이브러리에 없는 아티스트는 빠집니다. */
+    /** 곡의 제목, 앨범의 이름, 아티스트의 이름입니다. */
+    name: string;
+    /** 곡의 참여 아티스트, 앨범의 앨범 아티스트 각각의 이름입니다. 아티스트 라이브러리에 없는 아티스트는 빠지며, 아티스트 자신은 빈 배열입니다. */
     artistNames: string[];
-    /** 참여 아티스트 이름을 ', '로 이은 표시용 문자열입니다. */
+    /** 아티스트 이름을 ', '로 이은 표시용 문자열입니다. 아티스트 자신은 빈 문자열입니다. */
     artist: string;
 };
 
-/** 곡이 검색어와 얼마나 일치하는지 단계(1~6)로 돌려줍니다. 작을수록 더 잘 일치하며, 일치하지 않으면 undefined입니다. */
+/**
+ * 검색어와 얼마나 일치하는지 단계(1~6)로 돌려줍니다. 작을수록 더 잘 일치하며, 일치하지 않으면 undefined입니다.
+ * 1. 이름이 같음 2. 아티스트 중 한 명의 이름이 같음 3. 이름이 검색어로 시작 4. 아티스트 중 한 명의 이름이 검색어로 시작 5. 이름에 들어 있음 6. 아티스트에 들어 있음
+ */
 function matchTier(key: SearchKey, needle: string): number | undefined {
-    if (key.title === needle) return 1;
+    if (key.name === needle) return 1;
     if (key.artistNames.some(name => name === needle)) return 2;
-    if (key.title.startsWith(needle)) return 3;
+    if (key.name.startsWith(needle)) return 3;
     if (key.artistNames.some(name => name.startsWith(needle))) return 4;
-    if (key.title.includes(needle)) return 5;
+    if (key.name.includes(needle)) return 5;
     if (key.artist.includes(needle)) return 6;
     return undefined;
+}
+
+/**
+ * items에서 검색어와 일치하는 것을 단계 순, 같은 단계에서는 popularity가 큰 순으로 정렬해 offset부터 limit개를 돌려줍니다.
+ * items는 ID순이어야 하며, sort는 안정 정렬이므로 단계와 popularity가 같으면 ID순으로 남습니다.
+ */
+function rankedSearch<T>(
+    items: readonly T[],
+    keys: readonly SearchKey[],
+    popularity: (item: T) => number,
+    query: string,
+    limit: number,
+    offset: number,
+): { total: number; items: T[] } {
+    const needle = normalize(query);
+    if (needle === '') return { total: 0, items: [] };
+    const matches: { item: T; tier: number; popularity: number }[] = [];
+    for (let i = 0; i < items.length; i++) {
+        const tier = matchTier(keys[i], needle);
+        if (tier !== undefined) matches.push({ item: items[i], tier, popularity: popularity(items[i]) });
+    }
+    matches.sort((a, b) => a.tier - b.tier || b.popularity - a.popularity);
+    return { total: matches.length, items: matches.slice(offset, offset + limit).map(match => match.item) };
 }
 
 /**
@@ -127,14 +164,30 @@ export function createLibraryFrom(
     const artists = artistRows.map(toArtist).sort(byId);
     const albumById = new Map(albums.map(album => [album.id, album]));
     const artistById = new Map(artists.map(artist => [artist.id, artist]));
-    const searchKeys: SearchKey[] = tracks.map(track => ({
-        title: normalize(track.title),
-        artistNames: track.artistIds.flatMap(id => {
+
+    /** 아티스트 ID들을 정규화한 이름으로 바꿉니다. 라이브러리에 없는 아티스트는 뺍니다. */
+    const artistNamesOf = (ids: readonly string[]): string[] =>
+        ids.flatMap(id => {
             const artist = artistById.get(id);
             return artist === undefined ? [] : [normalize(artist.name)];
-        }),
+        });
+    const trackKeys: SearchKey[] = tracks.map(track => ({
+        name: normalize(track.title),
+        artistNames: artistNamesOf(track.artistIds),
         artist: normalize(track.artist),
     }));
+    const albumKeys: SearchKey[] = albums.map(album => ({
+        name: normalize(album.name),
+        artistNames: artistNamesOf(album.artistIds),
+        artist: normalize(album.artist),
+    }));
+    const artistKeys: SearchKey[] = artists.map(artist => ({ name: normalize(artist.name), artistNames: [], artist: '' }));
+
+    // 앨범의 인기도는 라이브러리에 있는 수록곡 중 가장 많이 재생된 곡의 재생 수입니다. 수록곡이 없으면 0입니다.
+    const albumPopularity = new Map<string, number>();
+    for (const track of tracks) {
+        albumPopularity.set(track.albumId, Math.max(albumPopularity.get(track.albumId) ?? 0, track.playCount));
+    }
 
     return {
         tracks,
@@ -154,16 +207,19 @@ export function createLibraryFrom(
         },
 
         searchTracks(query: string, limit: number, offset: number): { total: number; tracks: Track[] } {
-            const needle = normalize(query);
-            if (needle === '') return { total: 0, tracks: [] };
-            const matches: { track: Track; tier: number }[] = [];
-            for (let i = 0; i < tracks.length; i++) {
-                const tier = matchTier(searchKeys[i], needle);
-                if (tier !== undefined) matches.push({ track: tracks[i], tier });
-            }
-            // tracks가 ID순이고 sort는 안정 정렬이므로, 단계와 재생 수가 같은 곡은 ID순으로 남습니다.
-            matches.sort((a, b) => a.tier - b.tier || b.track.playCount - a.track.playCount);
-            return { total: matches.length, tracks: matches.slice(offset, offset + limit).map(match => match.track) };
+            const { total, items } = rankedSearch(tracks, trackKeys, track => track.playCount, query, limit, offset);
+            return { total, tracks: items };
+        },
+
+        searchArtists(query: string, limit: number, offset: number): { total: number; artists: Artist[] } {
+            // 월간 청취자 수가 없는 아티스트는 0명인 아티스트보다도 뒤에 둡니다.
+            const { total, items } = rankedSearch(artists, artistKeys, artist => artist.monthlyListeners ?? -1, query, limit, offset);
+            return { total, artists: items };
+        },
+
+        searchAlbums(query: string, limit: number, offset: number): { total: number; albums: Album[] } {
+            const { total, items } = rankedSearch(albums, albumKeys, album => albumPopularity.get(album.id) ?? 0, query, limit, offset);
+            return { total, albums: items };
         },
     };
 }

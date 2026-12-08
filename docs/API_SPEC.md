@@ -1,4 +1,4 @@
-# 스마트 주크박스 MVP — API 명세 (v20261203)
+# 스마트 주크박스 MVP — API 명세 (v20261208)
 
 이 문서는 Frontend 개발을 위한 API 계약서입니다. 모든 엔드포인트, 데이터 타입, 에러 코드, 예시 응답을 이 문서 하나에서 확인할 수 있습니다.
 
@@ -186,7 +186,7 @@ type NowPlayingEntry = {
 
 | 엔드포인트 | 로그인 |
 |---|---|
-| `GET /`, `GET /catalog/config` | 필요하지 않습니다. |
+| `GET /`, `GET /catalog/config`, `GET /search/artists`, `GET /search/albums` | 필요하지 않습니다. |
 | `GET /catalog`, `GET /search`, `GET /state`, `GET /me` | 선택입니다. 로그인하면 `mine`, 신청 가능 여부, 곡의 `myRating`에 사용자 정보가 반영됩니다. |
 | `POST /queue`, `PUT /ratings/:id`, `DELETE /ratings/:id` | 필수입니다. 로그인하지 않았으면 401 Unauthorized(`CUSTOMER_UNAUTHORIZED`)가 반환됩니다. |
 
@@ -444,6 +444,87 @@ null
       "arousal": 0.1744,
       "requestStatus": "blacklisted",
       "myRating": 1
+    }
+  ]
+}
+```
+
+### GET /search/artists
+
+아티스트를 이름으로 검색합니다. 점주가 블랙리스트에 넣을 아티스트를 찾을 때 사용하며, 로그인은 필요하지 않습니다. 쿼리 파라미터(`q`, `limit`, `offset`)의 규칙과 오류는 `GET /search`와 같습니다.
+
+결과는 이름이 검색어와 같은 아티스트, 검색어로 시작하는 아티스트, 검색어가 들어 있는 아티스트 순으로 정렬됩니다. 같은 단계 안에서는 월간 청취자 수(`monthlyListeners`)가 많은 순이며, 값이 없는 아티스트는 뒤에 옵니다. 그래도 같으면 아티스트 ID순입니다. 비교할 때 대소문자, 전각과 반각, 연속된 공백의 차이는 무시합니다.
+
+요청: `GET /search/artists?q=ive&limit=2&offset=0`
+
+응답 `200 OK` (`artists`는 `Artist[]`입니다):
+```json
+{
+  "query": "ive",
+  "total": 16,
+  "artists": [
+    {
+      "id": "6RHTUrRF63xao58xh9FXYJ",
+      "name": "IVE",
+      "imageUrl640": "https://i.scdn.co/image/ab6761610000e5eb449a2f7de5ed6d211cf0eee8",
+      "imageUrl320": "https://i.scdn.co/image/ab67616100005174449a2f7de5ed6d211cf0eee8",
+      "imageUrl160": "https://i.scdn.co/image/ab6761610000f178449a2f7de5ed6d211cf0eee8",
+      "monthlyListeners": 6918962
+    },
+    {
+      "id": "1CF8aEN939swnuIZGFI7Hk",
+      "name": "The Word Alive",
+      "imageUrl640": "https://i.scdn.co/image/ab6761610000e5eb865a390dbf2c7f3902722f82",
+      "imageUrl320": "https://i.scdn.co/image/ab67616100005174865a390dbf2c7f3902722f82",
+      "imageUrl160": "https://i.scdn.co/image/ab6761610000f178865a390dbf2c7f3902722f82",
+      "monthlyListeners": 1660868
+    }
+  ]
+}
+```
+
+### GET /search/albums
+
+앨범을 앨범 이름과 앨범 아티스트로 검색합니다. 로그인은 필요하지 않습니다. 쿼리 파라미터(`q`, `limit`, `offset`)의 규칙과 오류는 `GET /search`와 같습니다.
+
+결과는 `GET /search`의 6단계에서 곡 제목 자리에 앨범 이름을, 참여 아티스트 자리에 앨범 아티스트를 넣은 순서로 정렬됩니다. 같은 단계 안에서는 앨범에 수록된 곡 중 가장 많이 재생된 곡의 재생 수가 많은 순이며(데이터셋에 수록곡이 없는 앨범은 0으로 봅니다), 그래도 같으면 앨범 ID순입니다.
+
+1. 앨범 이름이 검색어와 같은 앨범
+2. 앨범 아티스트 중 한 명의 이름이 검색어와 같은 앨범
+3. 앨범 이름이 검색어로 시작하는 앨범
+4. 앨범 아티스트 중 한 명의 이름이 검색어로 시작하는 앨범
+5. 앨범 이름에 검색어가 들어 있는 앨범
+6. 앨범 아티스트에 검색어가 들어 있는 앨범
+
+요청: `GET /search/albums?q=love%20dive&limit=2&offset=0`
+
+응답 `200 OK` (`albums`는 `Album[]`입니다):
+```json
+{
+  "query": "love dive",
+  "total": 2,
+  "albums": [
+    {
+      "id": "1AFVTHHm7kKoQ6Rgb25x3p",
+      "name": "LOVE DIVE",
+      "type": "single",
+      "artist": "IVE",
+      "artistIds": ["6RHTUrRF63xao58xh9FXYJ"],
+      "releaseDate": "2022-04-05",
+      "coverUrl640": "https://i.scdn.co/image/ab67616d0000b2739016f58cc49e6473e1207093",
+      "coverUrl300": "https://i.scdn.co/image/ab67616d00001e029016f58cc49e6473e1207093",
+      "coverUrl64": "https://i.scdn.co/image/ab67616d000048519016f58cc49e6473e1207093"
+    },
+    {
+      "id": "3f8XSIlawxdk1oGTXUbIuX",
+      "name": "LOVE DIVE -Japanese version-",
+      "type": "single",
+      "artist": "IVE",
+      "artistIds": ["6RHTUrRF63xao58xh9FXYJ"],
+      "releaseDate": "2023-01-16",
+      "coverUrl640": "https://i.scdn.co/image/ab67616d0000b273fd8b66dfb652411b2e5b35cd",
+      "coverUrl300": "https://i.scdn.co/image/ab67616d00001e02fd8b66dfb652411b2e5b35cd",
+      "coverUrl64": "https://i.scdn.co/image/ab67616d00004851fd8b66dfb652411b2e5b35cd"
     }
   ]
 }
@@ -1095,6 +1176,7 @@ Spotify 로그인(OAuth PKCE)과 토큰 관리는 Frontend에서 직접 처리�
 - 곡 평가 버튼(`myRating` 표시, 평가 가능 여부 판단, 저장과 취소 후 화면 갱신, `409 NOT_NOW_PLAYING` 처리)
 - `blacklisted` 상태 표시와 `403 BLACKLISTED` 처리
 - `Artist` 프로필 사진의 크기 선택(필요한 크기가 없을 때 다른 크기나 기본 이미지로 대체)
+- 검색 화면의 곡, 아티스트, 앨범 칩 전환(`GET /search`, `GET /search/artists`, `GET /search/albums`). 기본은 곡입니다.
 
 ### 알려진 한계
 
