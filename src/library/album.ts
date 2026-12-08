@@ -1,4 +1,4 @@
-/** 앨범 그 자체입니다. 전체 앨범을 담은 albumLibrary가 이 형태로 돌려줍니다. albums_v5의 한 행에 해당합니다. */
+/** 앨범 그 자체입니다. Library가 이 형태로 돌려줍니다. albums_v5의 한 행에 해당합니다. */
 export type Album = {
     id: string; // Spotify 앨범 ID
     name: string;

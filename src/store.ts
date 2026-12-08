@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from './errors.js';
-import type { TrackLibrary } from './tracks/trackLibrary.js';
-import type { AlbumLibrary } from './albums/albumLibrary.js';
-import type { ArtistLibrary } from './artists/artistLibrary.js';
+import type { Library } from './library/library.js';
 import type { TrackRatings } from './tracks/trackRatings.js';
-import type { Track } from './tracks/track.js';
+import type { Track } from './library/track.js';
 import type { RequestStatus, TrackWithContext } from './models/trackWithContext.js';
 import type { CatalogConfig, ExpandedCatalogConfig } from './models/catalogConfig.js';
 import { createCatalog, EMPTY_CATALOG_HASH, type Catalog } from './tracks/catalog.js';
@@ -76,9 +74,7 @@ export class Store {
     private adminToken: string | null = null;
 
     constructor(
-        private readonly trackLibrary: TrackLibrary,
-        private readonly albumLibrary: AlbumLibrary,
-        private readonly artistLibrary: ArtistLibrary,
+        private readonly library: Library,
         private readonly trackRatings: TrackRatings,
         options: StoreOptions,
     ) {
@@ -89,7 +85,7 @@ export class Store {
         this.now = options.now ?? Date.now;
         this.random = options.random ?? Math.random;
         if (options.catalogConfig) {
-            this.catalog = createCatalog(trackLibrary, artistLibrary, options.catalogConfig);
+            this.catalog = createCatalog(library, options.catalogConfig);
         }
     }
 
@@ -111,7 +107,7 @@ export class Store {
      * 대기열, 재생 중인 곡, 곡 쿨타임은 그대로 둡니다.
      */
     async setCatalogConfig(config: CatalogConfig): Promise<Pick<Catalog, 'status' | 'candidateCount'> & { tracks: TrackWithContext[] }> {
-        const catalog = createCatalog(this.trackLibrary, this.artistLibrary, config);
+        const catalog = createCatalog(this.library, config);
         await this.runExclusive(this.id, async () => {
             await updateStoreCatalogConfig(this.id, config);
             this.catalog = catalog;
@@ -121,7 +117,7 @@ export class Store {
 
     /** 미리보기: 설정으로 만들어질 카탈로그를 돌려줍니다. 상태는 바꾸지 않습니다. */
     previewCatalog(config: CatalogConfig): Pick<Catalog, 'tracks' | 'status' | 'candidateCount'> {
-        const catalog = createCatalog(this.trackLibrary, this.artistLibrary, config);
+        const catalog = createCatalog(this.library, config);
         return { tracks: catalog.tracks, status: catalog.status, candidateCount: catalog.candidateCount };
     }
 
@@ -131,12 +127,12 @@ export class Store {
         const { config } = this.catalog;
         // 설정할 때 같은 라이브러리로 기준곡과 블랙리스트의 곡, 아티스트가 모두 있는지 확인했으므로 get이 undefined를 돌려주지 않습니다.
         const blacklist = {
-            tracks: config.blacklist.trackIds.map(id => this.trackLibrary.get(id)!),
-            artists: config.blacklist.artistIds.map(id => this.artistLibrary.get(id)!),
+            tracks: config.blacklist.trackIds.map(id => this.library.getTrack(id)!),
+            artists: config.blacklist.artistIds.map(id => this.library.getArtist(id)!),
         };
         if (config.mode === 'range') return { ...config, blacklist };
         const { seedTrackIds, ...rest } = config;
-        return { ...rest, seedTracks: seedTrackIds.map(id => this.trackLibrary.get(id)!), blacklist };
+        return { ...rest, seedTracks: seedTrackIds.map(id => this.library.getTrack(id)!), blacklist };
     }
 
     /** DELETE /admin/queue/:queueId: 대기열에서 곡을 제거합니다. 재생된 것이 아니므로 곡 쿨타임은 적용하지 않습니다. */
@@ -204,7 +200,7 @@ export class Store {
         if (!Number.isInteger(offset) || offset < 0) {
             throw new ApiError(400, 'INVALID_INPUT', 'offset은 0 이상의 정수여야 합니다.');
         }
-        const { total, tracks } = this.trackLibrary.search(query, limit, offset);
+        const { total, tracks } = this.library.searchTracks(query, limit, offset);
         return { total, tracks: tracks.map(track => this.withContext(track, userId)) };
     }
 
@@ -228,7 +224,7 @@ export class Store {
      */
     enqueue(userId: string, id: string): QueueEntry {
         // ---- 검사 ----
-        const track = this.trackLibrary.get(id);
+        const track = this.library.getTrack(id);
         if (!track) throw new ApiError(404, 'TRACK_NOT_FOUND', '등록되지 않은 곡입니다.');
         if (this.catalog?.isBlacklisted(track)) {
             throw new ApiError(403, 'BLACKLISTED', '이 매장에서 제외한 곡입니다.');
@@ -271,7 +267,7 @@ export class Store {
      */
     reportNowPlaying(id: string): NowPlayingEntry {
         // ---- 검사 ----
-        const track = this.trackLibrary.get(id);
+        const track = this.library.getTrack(id);
         if (!track) throw new ApiError(404, 'TRACK_NOT_FOUND', '등록되지 않은 곡입니다.');
 
         let source: PlaySource;

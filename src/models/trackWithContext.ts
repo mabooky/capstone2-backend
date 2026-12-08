@@ -1,4 +1,4 @@
-import type { Track } from '../tracks/track.js';
+import type { Track } from '../library/track.js';
 
 export type RequestStatus =
     | 'available'

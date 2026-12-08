@@ -1,8 +1,7 @@
 import { murmur3 } from '../murmur3.js';
 import { CatalogConfigError, type Blacklist, type CatalogConfig } from '../models/catalogConfig.js';
-import type { ArtistLibrary } from '../artists/artistLibrary.js';
-import type { Track } from './track.js';
-import type { TrackLibrary } from './trackLibrary.js';
+import type { Track } from '../library/track.js';
+import type { Library } from '../library/library.js';
 
 /** 설정으로 만든 카탈로그입니다. 만든 뒤에는 바뀌지 않습니다. */
 export type Catalog = {
@@ -105,19 +104,19 @@ function rankByScore(tracks: readonly Track[], randomSeed: number): Track[] {
  * 영역 안의 곡에서 블랙리스트에 걸린 곡을 뺀 것이 후보입니다.
  * 후보를 randomSeed로 정한 점수순으로 정렬해 앞의 곡을 뽑으므로, 같은 입력은 항상 같은 결과입니다. 결과는 재생 수가 많은 순입니다.
  */
-export function createCatalog(trackLibrary: TrackLibrary, artistLibrary: ArtistLibrary, config: CatalogConfig): Catalog {
+export function createCatalog(library: Pick<Library, 'tracks' | 'getTrack' | 'getArtist'>, config: CatalogConfig): Catalog {
     const { blacklist } = config;
-    if (blacklist.trackIds.some(id => trackLibrary.get(id) === undefined)) {
+    if (blacklist.trackIds.some(id => library.getTrack(id) === undefined)) {
         throw new CatalogConfigError('블랙리스트에 등록되지 않은 곡이 있습니다.');
     }
-    if (blacklist.artistIds.some(id => artistLibrary.get(id) === undefined)) {
+    if (blacklist.artistIds.some(id => library.getArtist(id) === undefined)) {
         throw new CatalogConfigError('블랙리스트에 등록되지 않은 아티스트가 있습니다.');
     }
     const isBlacklisted = compileBlacklistPredicate(blacklist);
 
     const seeds: Track[] = config.mode === 'seeds'
         ? config.seedTrackIds.map(id => {
-            const track = trackLibrary.get(id);
+            const track = library.getTrack(id);
             if (!track) throw new CatalogConfigError('등록되지 않은 기준곡이 있습니다.');
             if (isBlacklisted(track)) throw new CatalogConfigError('블랙리스트에 걸린 기준곡이 있습니다.');
             return track;
@@ -125,7 +124,7 @@ export function createCatalog(trackLibrary: TrackLibrary, artistLibrary: ArtistL
         : [];
 
     const polygon = hull(seeds);
-    const candidates = trackLibrary.tracks.filter(p => !isBlacklisted(p) && (config.mode === 'range'
+    const candidates = library.tracks.filter(p => !isBlacklisted(p) && (config.mode === 'range'
         ? p.valence >= config.valenceMin - EPS && p.valence <= config.valenceMax + EPS &&
           p.arousal >= config.energyMin - EPS && p.arousal <= config.energyMax + EPS
         : inBufferedHull(p, polygon))

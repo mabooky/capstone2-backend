@@ -2,13 +2,13 @@ import express from 'express';
 import { insertTrackRequest } from '../db/trackRequestRepository.js';
 import { ApiError } from '../errors.js';
 import { optionalUser, requireUser } from '../middleware.js';
-import type { TrackLibrary } from '../tracks/trackLibrary.js';
+import type { Library } from '../library/library.js';
 import type { TrackRatings } from '../tracks/trackRatings.js';
 import { adminRouter } from './adminRouter.js';
 import { bodyRating, bodyString, queryNumber, queryString } from './input.js';
 
 /** 매장 하나에 대한 고객용 API입니다. 곡 평가를 확인하고 저장하려면 곡 라이브러리와 평가 모음이 필요합니다. */
-export function createStoreRouter(trackLibrary: TrackLibrary, trackRatings: TrackRatings): express.Router {
+export function createStoreRouter(library: Pick<Library, 'getTrack'>, trackRatings: TrackRatings): express.Router {
     const storeRouter = express.Router({ mergeParams: true });
 
     storeRouter.get('/', (req, res) => {
@@ -62,7 +62,7 @@ export function createStoreRouter(trackLibrary: TrackLibrary, trackRatings: Trac
         const id = req.params.id;
         const rating = bodyRating(req.body, 'rating');
 
-        if (trackLibrary.get(id) === undefined) {
+        if (library.getTrack(id) === undefined) {
             throw new ApiError(404, 'TRACK_NOT_FOUND', '등록되지 않은 곡입니다.');
         }
         // 새 평가는 지금 재생 중인 곡에만 남길 수 있습니다. 이미 평가한 곡(취소한 곡 포함)은 재생 중이 아니어도 바꿀 수 있습니다.
@@ -80,7 +80,7 @@ export function createStoreRouter(trackLibrary: TrackLibrary, trackRatings: Trac
         const userId = res.locals.user!.id;
         const id = req.params.id;
 
-        if (trackLibrary.get(id) === undefined) {
+        if (library.getTrack(id) === undefined) {
             throw new ApiError(404, 'TRACK_NOT_FOUND', '등록되지 않은 곡입니다.');
         }
         // 평가한 적이 없거나 이미 취소한 곡은 바꿀 것이 없으므로 그대로 성공으로 처리합니다.

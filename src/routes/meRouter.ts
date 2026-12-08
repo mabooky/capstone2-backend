@@ -2,7 +2,7 @@ import express from 'express';
 import { countTrackRequestsByUser, findTrackRequestsByUser } from '../db/trackRequestRepository.js';
 import { ApiError } from '../errors.js';
 import { requireUser } from '../middleware.js';
-import type { TrackLibrary } from '../tracks/trackLibrary.js';
+import type { Library } from '../library/library.js';
 import { queryNumber } from './input.js';
 
 const DEFAULT_LIMIT = 20;
@@ -13,7 +13,7 @@ function invalid(message: string): ApiError {
 }
 
 /** 로그인한 사용자 자신에 관한 API입니다. 매장과 무관하므로 /api/me에 연결합니다. */
-export function createMeRouter(trackLibrary: TrackLibrary): express.Router {
+export function createMeRouter(library: Pick<Library, 'getTrack'>): express.Router {
     const meRouter = express.Router();
 
     meRouter.get('/requests', requireUser, async (req, res) => {
@@ -37,7 +37,7 @@ export function createMeRouter(trackLibrary: TrackLibrary): express.Router {
         ]);
         // 곡 라이브러리에서 찾을 수 없는 행은 정상적으로는 없지만, 있으면 목록에서 뺍니다.
         const requests = rows.flatMap(row => {
-            const track = trackLibrary.get(row.track_id);
+            const track = library.getTrack(row.track_id);
             if (track === undefined) return [];
             return [{
                 requestId: row.id,

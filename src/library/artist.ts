@@ -1,4 +1,4 @@
-/** 아티스트 그 자체입니다. 전체 아티스트를 담은 artistLibrary가 이 형태로 돌려줍니다. artists_v5의 한 행에 해당합니다. */
+/** 아티스트 그 자체입니다. Library가 이 형태로 돌려줍니다. artists_v5의 한 행에 해당합니다. */
 export type Artist = {
     id: string; // Spotify 아티스트 ID
     name: string;

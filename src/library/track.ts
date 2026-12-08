@@ -1,4 +1,4 @@
-/** 곡 그 자체입니다. 전체 곡을 담은 trackLibrary가 이 형태로 돌려줍니다. tracks_v5의 한 행에 해당합니다. */
+/** 곡 그 자체입니다. Library가 이 형태로 돌려줍니다. tracks_v5의 한 행에 해당합니다. */
 export type Track = {
     id: string; // Spotify 곡 ID
     title: string;
