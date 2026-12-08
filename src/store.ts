@@ -3,8 +3,8 @@ import { ApiError } from './errors.js';
 import type { Library } from './library/library.js';
 import type { TrackRatings } from './ratings/trackRatings.js';
 import type { Track } from './library/track.js';
-import type { CatalogConfig, ExpandedCatalogConfig } from './catalog/catalogConfig.js';
-import { createCatalog, EMPTY_CATALOG_HASH, type Catalog } from './catalog/catalog.js';
+import { CatalogConfigError, type CatalogConfig, type ExpandedCatalogConfig } from './catalog/catalogConfig.js';
+import { checkBlacklistIds, createCatalog, EMPTY_CATALOG_HASH, type Catalog } from './catalog/catalog.js';
 import { updateStoreCatalogConfig } from './db/storeRepository.js';
 import { createRunExclusive } from './runExclusive.js';
 
@@ -99,7 +99,13 @@ export class Store {
         this.now = options.now ?? Date.now;
         this.random = options.random ?? Math.random;
         if (options.catalogConfig) {
-            this.catalog = createCatalog(library, options.catalogConfig);
+            // 곡 데이터를 다시 올려 기준곡이 없어지거나 블랙리스트에 걸리면 이 매장만 설정 없이 시작합니다. DB 값은 바꾸지 않습니다.
+            try {
+                this.catalog = createCatalog(library, options.catalogConfig);
+            } catch (error) {
+                if (!(error instanceof CatalogConfigError)) throw error;
+                console.error(`매장(${this.id})의 저장된 카탈로그 설정으로 카탈로그를 만들 수 없어 설정하지 않은 상태로 시작합니다.`, error);
+            }
         }
     }
 
@@ -121,6 +127,7 @@ export class Store {
      * 대기열, 재생 중인 곡, 곡 쿨타임은 그대로 둡니다.
      */
     async setCatalogConfig(config: CatalogConfig): Promise<Pick<Catalog, 'status' | 'candidateCount'> & { tracks: TrackWithContext[] }> {
+        checkBlacklistIds(this.library, config.blacklist);
         const catalog = createCatalog(this.library, config);
         await this.runExclusive(this.id, async () => {
             await updateStoreCatalogConfig(this.id, config);
@@ -131,21 +138,25 @@ export class Store {
 
     /** 미리보기: 설정으로 만들어질 카탈로그를 돌려줍니다. 상태는 바꾸지 않습니다. */
     previewCatalog(config: CatalogConfig): Pick<Catalog, 'tracks' | 'status' | 'candidateCount'> {
+        checkBlacklistIds(this.library, config.blacklist);
         const catalog = createCatalog(this.library, config);
         return { tracks: catalog.tracks, status: catalog.status, candidateCount: catalog.candidateCount };
     }
 
-    /** GET /catalog/config: 현재 설정의 곡 ID와 아티스트 ID를 객체로 펼쳐 돌려줍니다. 설정하기 전이면 null입니다. */
+    /**
+     * GET /catalog/config: 현재 설정의 곡 ID와 아티스트 ID를 객체로 펼쳐 돌려줍니다. 설정하기 전이면 null입니다.
+     * 저장된 설정을 복원한 경우 블랙리스트에 라이브러리에 없는 곡이나 아티스트가 있을 수 있으며, 이들은 응답에서 뺍니다.
+     */
     getCatalogConfig(): ExpandedCatalogConfig | null {
         if (this.catalog === null) return null;
         const { config } = this.catalog;
-        // 설정할 때 같은 라이브러리로 기준곡과 블랙리스트의 곡, 아티스트가 모두 있는지 확인했으므로 get이 undefined를 돌려주지 않습니다.
         const blacklist = {
-            tracks: config.blacklist.trackIds.map(id => this.library.getTrack(id)!),
-            artists: config.blacklist.artistIds.map(id => this.library.getArtist(id)!),
+            tracks: config.blacklist.trackIds.flatMap(id => this.library.getTrack(id) ?? []),
+            artists: config.blacklist.artistIds.flatMap(id => this.library.getArtist(id) ?? []),
         };
         if (config.mode === 'range') return { ...config, blacklist };
         const { seedTrackIds, ...rest } = config;
+        // 카탈로그를 만들 때 기준곡이 모두 있는지 확인했으므로 getTrack이 undefined를 돌려주지 않습니다.
         return { ...rest, seedTracks: seedTrackIds.map(id => this.library.getTrack(id)!), blacklist };
     }
 

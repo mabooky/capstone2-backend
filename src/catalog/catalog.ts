@@ -96,23 +96,25 @@ function rankByScore(tracks: readonly Track[], randomSeed: number): Track[] {
         .map(entry => entry.track);
 }
 
-/**
- * 설정에 따라 곡 라이브러리에서 카탈로그를 만듭니다. DB에는 접근하지 않습니다.
- * config는 parseCatalogConfig로 형식이 검증된 값이어야 합니다. 다음 경우에는 CatalogConfigError를 던집니다.
- * - 블랙리스트의 곡이 곡 라이브러리에 없거나, 아티스트가 아티스트 라이브러리에 없는 경우
- * - 기준곡이 곡 라이브러리에 없거나, 블랙리스트에 걸리는 경우
- * 영역 안의 곡에서 블랙리스트에 걸린 곡을 뺀 것이 후보입니다.
- * 후보를 randomSeed로 정한 점수순으로 정렬해 앞의 곡을 뽑으므로, 같은 입력은 항상 같은 결과입니다. 결과는 재생 수가 많은 순입니다.
- */
-export function createCatalog(library: Pick<Library, 'tracks' | 'getTrack' | 'getArtist'>, config: CatalogConfig): Catalog {
-    const { blacklist } = config;
+/** 블랙리스트의 곡과 아티스트가 모두 라이브러리에 있는지 확인합니다. 없는 것이 있으면 CatalogConfigError를 던집니다. 점주의 요청을 처리할 때 씁니다. */
+export function checkBlacklistIds(library: Pick<Library, 'getTrack' | 'getArtist'>, blacklist: Blacklist): void {
     if (blacklist.trackIds.some(id => library.getTrack(id) === undefined)) {
         throw new CatalogConfigError('블랙리스트에 등록되지 않은 곡이 있습니다.');
     }
     if (blacklist.artistIds.some(id => library.getArtist(id) === undefined)) {
         throw new CatalogConfigError('블랙리스트에 등록되지 않은 아티스트가 있습니다.');
     }
-    const isBlacklisted = compileBlacklistPredicate(blacklist);
+}
+
+/**
+ * 설정에 따라 곡 라이브러리에서 카탈로그를 만듭니다. DB에는 접근하지 않습니다.
+ * config는 parseCatalogConfig로 형식이 검증된 값이어야 합니다. 기준곡이 곡 라이브러리에 없거나 블랙리스트에 걸리면 CatalogConfigError를 던집니다.
+ * 블랙리스트의 곡과 아티스트가 라이브러리에 있는지는 확인하지 않으며, 없는 것은 어떤 곡에도 걸리지 않으므로 무시됩니다. 확인이 필요하면 checkBlacklistIds를 먼저 부릅니다.
+ * 영역 안의 곡에서 블랙리스트에 걸린 곡을 뺀 것이 후보입니다.
+ * 후보를 randomSeed로 정한 점수순으로 정렬해 앞의 곡을 뽑으므로, 같은 입력은 항상 같은 결과입니다. 결과는 재생 수가 많은 순입니다.
+ */
+export function createCatalog(library: Pick<Library, 'tracks' | 'getTrack'>, config: CatalogConfig): Catalog {
+    const isBlacklisted = compileBlacklistPredicate(config.blacklist);
 
     const seeds: Track[] = config.mode === 'seeds'
         ? config.seedTrackIds.map(id => {
