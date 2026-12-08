@@ -1,4 +1,4 @@
-import type { Track } from '../library/track.js';
+import { isValidCoordinate, type Track } from '../library/track.js';
 import type { Artist } from '../library/artist.js';
 
 /** 카탈로그 설정의 내용이 잘못되었을 때 던지는 오류입니다. 값이 유효하지 않거나 기준곡을 찾을 수 없는 경우를 포함합니다. */
@@ -25,11 +25,6 @@ export type ExpandedCatalogConfig =
 
 /** Blacklist의 ID를 같은 순서의 객체로 펼친 것입니다. */
 export type ExpandedBlacklist = { tracks: Track[]; artists: Artist[] };
-
-/** 값이 [-1, 1] 범위의 유한한 숫자인지 확인합니다. */
-export function isValidCoordinate(value: unknown): value is number {
-    return typeof value === 'number' && Number.isFinite(value) && value >= -1 && value <= 1;
-}
 
 function invalid(message: string): never {
     throw new CatalogConfigError(message);

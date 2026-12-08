@@ -12,3 +12,8 @@ export type Track = {
     valence: number; // [-1, 1]
     arousal: number; // [-1, 1]
 }
+
+/** 값이 [-1, 1] 범위의 유한한 숫자인지 확인합니다. */
+export function isValidCoordinate(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= -1 && value <= 1;
+}

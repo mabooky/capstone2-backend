@@ -1,5 +1,5 @@
 import { pool } from './connectionPool.js';
-import { parseCatalogConfig, type CatalogConfig } from '../models/catalogConfig.js';
+import { parseCatalogConfig, type CatalogConfig } from '../catalog/catalogConfig.js';
 
 export interface StoreRow {
     id: string;

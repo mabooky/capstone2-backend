@@ -3,7 +3,7 @@ import { insertTrackRequest } from '../db/trackRequestRepository.js';
 import { ApiError } from '../errors.js';
 import { optionalUser, requireUser } from '../middleware.js';
 import type { Library } from '../library/library.js';
-import type { TrackRatings } from '../tracks/trackRatings.js';
+import type { TrackRatings } from '../ratings/trackRatings.js';
 import { adminRouter } from './adminRouter.js';
 import { bodyRating, bodyString, queryNumber, queryString } from './input.js';
 

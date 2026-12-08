@@ -1,5 +1,5 @@
 import { murmur3 } from '../murmur3.js';
-import { CatalogConfigError, type Blacklist, type CatalogConfig } from '../models/catalogConfig.js';
+import { CatalogConfigError, type Blacklist, type CatalogConfig } from './catalogConfig.js';
 import type { Track } from '../library/track.js';
 import type { Library } from '../library/library.js';
 

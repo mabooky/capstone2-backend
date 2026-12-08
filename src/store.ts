@@ -1,15 +1,29 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from './errors.js';
 import type { Library } from './library/library.js';
-import type { TrackRatings } from './tracks/trackRatings.js';
+import type { TrackRatings } from './ratings/trackRatings.js';
 import type { Track } from './library/track.js';
-import type { RequestStatus, TrackWithContext } from './models/trackWithContext.js';
-import type { CatalogConfig, ExpandedCatalogConfig } from './models/catalogConfig.js';
-import { createCatalog, EMPTY_CATALOG_HASH, type Catalog } from './tracks/catalog.js';
+import type { CatalogConfig, ExpandedCatalogConfig } from './catalog/catalogConfig.js';
+import { createCatalog, EMPTY_CATALOG_HASH, type Catalog } from './catalog/catalog.js';
 import { updateStoreCatalogConfig } from './db/storeRepository.js';
 import { createRunExclusive } from './runExclusive.js';
 
 type PlaySource = 'request' | 'fallback';
+
+export type RequestStatus =
+    | 'available'
+    | 'blacklisted'
+    | 'out-of-catalog'
+    | 'already-queued'
+    | 'now-playing'
+    | 'recently-played';
+
+/**
+ * 매장 응답으로 나가는 곡입니다. 곡 자체(Track)에 매장과 사용자라는 맥락에서 정해지는 값을 붙인 것입니다.
+ * requestStatus는 이 매장에서의 신청 상태(매장 기준)이고, myRating은 요청한 사용자의 평가(사용자 기준)입니다.
+ * myRating은 추천인 경우 1, 비추천인 경우 -1, 취소한 경우 0, 평가한 적이 없거나 로그인하지 않았으면 null입니다.
+ */
+export type TrackWithContext = Track & { requestStatus: RequestStatus; myRating: -1 | 0 | 1 | null };
 
 /** 서버가 저장하는 대기열의 한 곡입니다. userId는 서버 안에서만 쓰고 응답으로 내보내지 않습니다. */
 type QueueEntryServer = { queueId: string; track: Track; requestedAt: number; userId: string };

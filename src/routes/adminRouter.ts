@@ -3,7 +3,7 @@ import { verifyPassword } from '../auth/password.js';
 import { ApiError } from '../errors.js';
 import { requireAdmin } from '../middleware.js';
 import { bodyString } from './input.js';
-import { parseCatalogConfig } from '../models/catalogConfig.js';
+import { parseCatalogConfig } from '../catalog/catalogConfig.js';
 
 export const adminRouter = express.Router();
 

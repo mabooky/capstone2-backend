@@ -1,9 +1,9 @@
 import express from 'express';
 import cors from 'cors';
-import type { TrackRatings } from './tracks/trackRatings.js';
+import type { TrackRatings } from './ratings/trackRatings.js';
 import type { Library } from './library/library.js';
 import { loadLibrary } from './library/loadLibrary.js';
-import { loadTrackRatings } from './tracks/loadTrackRatings.js';
+import { loadTrackRatings } from './ratings/loadTrackRatings.js';
 import { errorHandler, resolveStore } from './middleware.js';
 import { authRouter } from './routes/authRouter.js';
 import { createMeRouter } from './routes/meRouter.js';

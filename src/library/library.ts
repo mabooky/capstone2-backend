@@ -1,10 +1,9 @@
-import type { Track } from './track.js';
+import { isValidCoordinate, type Track } from './track.js';
 import type { Album } from './album.js';
 import type { Artist } from './artist.js';
 import type { TrackRow } from '../db/trackRepository.js';
 import type { AlbumRow } from '../db/albumRepository.js';
 import type { ArtistRow } from '../db/artistRepository.js';
-import { isValidCoordinate } from '../models/catalogConfig.js';
 
 /** 서버를 시작할 때 한 번 읽어 메모리에 올려 두는 읽기 전용 음악 데이터(곡, 앨범, 아티스트)와 그 검색입니다. 모든 매장이 하나를 공유합니다. */
 export interface Library {
