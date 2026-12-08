@@ -43,10 +43,15 @@ export function createStoreRouter(library: Pick<Library, 'getTrack' | 'searchArt
         res.json({ query: q, ...library.searchAlbums(q, limit, offset) });
     });
 
-    // 로그인은 선택입니다. 곡에 신청 상태와 평가가 붙으므로 /search와 같이 다룹니다.
+    // 아티스트와 앨범 상세의 로그인은 선택입니다. 곡에 신청 상태와 평가가 붙으므로 /search와 같이 다룹니다.
     storeRouter.get('/artists/:id', optionalUser, (req, res) => {
         const { limit, offset } = pageQuery(req.query);
         res.json(res.locals.store.getArtist(req.params.id, limit, offset, res.locals.user?.id));
+    });
+
+    storeRouter.get('/albums/:id', optionalUser, (req, res) => {
+        const { limit, offset } = pageQuery(req.query);
+        res.json(res.locals.store.getAlbum(req.params.id, limit, offset, res.locals.user?.id));
     });
 
     // 로그인은 선택입니다. 로그인하지 않았으면 모든 항목의 mine이 false이고 모든 곡의 myRating이 null입니다.

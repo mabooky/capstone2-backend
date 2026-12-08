@@ -3,6 +3,7 @@ import { ApiError } from './errors.js';
 import type { Library } from './library/library.js';
 import type { TrackRatings } from './ratings/trackRatings.js';
 import type { Track } from './library/track.js';
+import type { Album } from './library/album.js';
 import type { Artist } from './library/artist.js';
 import { CatalogConfigError, type CatalogConfig, type ExpandedCatalogConfig } from './catalog/catalogConfig.js';
 import { checkBlacklistIds, createCatalog, EMPTY_CATALOG_HASH, type Catalog } from './catalog/catalog.js';
@@ -233,6 +234,17 @@ export class Store {
         if (!artist) throw new ApiError(404, 'ARTIST_NOT_FOUND', '등록되지 않은 아티스트입니다.');
         const { total, tracks } = this.library.getArtistTracks(id, limit, offset);
         return { ...artist, totalTracks: total, tracks: tracks.map(track => this.withContext(track, userId)) };
+    }
+
+    /**
+     * GET /albums/:id: 앨범 정보와 라이브러리에 있는 수록곡을 재생 수가 많은 순으로 돌려줍니다. 곡에는 신청 상태와 평가가 붙습니다.
+     * limit과 offset은 라우터에서 검증된 값이어야 합니다. 라이브러리에 없는 앨범이면 404 오류를 던집니다.
+     */
+    getAlbum(id: string, limit: number, offset: number, userId?: string): Album & { totalTracks: number; tracks: TrackWithContext[] } {
+        const album = this.library.getAlbum(id);
+        if (!album) throw new ApiError(404, 'ALBUM_NOT_FOUND', '등록되지 않은 앨범입니다.');
+        const { total, tracks } = this.library.getAlbumTracks(id, limit, offset);
+        return { ...album, totalTracks: total, tracks: tracks.map(track => this.withContext(track, userId)) };
     }
 
     /** 이 사용자가 신청한 곡이 대기열에 있는지 확인합니다. 재생 중인 곡은 대기 중으로 보지 않습니다. */
