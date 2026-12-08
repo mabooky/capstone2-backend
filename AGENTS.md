@@ -10,8 +10,7 @@ Main Development Workflow v1.3(2026-11-09)을 이 저장소에 적용한 실행 
 - 처음 맡거나 큰 변경이면 4문서와 관련 코드를 확인한다. 일반 작업은 이 규칙·관련 PLAN·STATUS와
   필요한 코드부터 읽고, 중요한 설계에 닿으면 PROJECT를 확인한다. 같은 세션의 불변 문서를 반복해서 읽지 않는다.
 - 현재 코드를 확인해 구현 상태를 판단한다. 과거 문서·연구 브랜치·테스트의 기대만으로 미구현이나 승인 상태를 단정하지 않는다.
-- 이 파일은 저장소 전체에 적용한다. `src/music/`에는 [하위 AGENTS](src/music/AGENTS.md)의
-  데이터·정규화·원본 DB·연구 보존 제약도 함께 적용한다. 충돌하면 해당 변경을 보류해 사용자에게 알린다.
+- 이 파일은 저장소 전체에 적용한다.
 
 ## 자율 진행과 중요 변경
 
@@ -52,11 +51,7 @@ Main Development Workflow v1.3(2026-11-09)을 이 저장소에 적용한 실행 
 - strict TypeScript·ESM/NodeNext·`.js` import 관례와 기존 lockfile을 유지한다.
   필요 시 `corepack pnpm install --frozen-lockfile --ignore-scripts`로 설치하고 필요한 설치 스크립트는 부작용부터 검토한다.
 - 코드 작업의 기본 확인은 `corepack pnpm exec tsc --noEmit`, `corepack pnpm build`다.
-  음악 코드에는 강화 검사 `corepack pnpm exec tsc -p src/music/integration/tsconfig.check.json`도 적용한다.
-- DB 비접속 기존 테스트는 `node --import tsx --test --test-concurrency=1 src/music/algorithm/recommend.test.mjs src/music/integration/recommendation.test.mjs`,
-  합성 SQL 검사는 `node src/music/db/validate.mjs`다. 외부 DB 설정과 실제 import 경로를 먼저 점검한다.
-- 현재 하위 README의 전체 테스트 명령에는 app import로 DB에 접근하는 HTTP 테스트 2개가 포함된다.
-  안전 조건·현재 계약 정합성이 충족되기 전에는 무작정 실행하지 말고 미실행 범위·이유를 보고한다.
+- 자동화된 테스트는 현재 없다. 테스트를 추가할 때 app import는 DB에 접근하므로 외부 DB 설정과 실제 import 경로를 먼저 점검한다.
   테스트 이름 필터나 `.local` 의존으로 통과처럼 보이게 만들지 않는다.
 - 문서만 바꾸는 작업은 내용·링크·diff·허용 파일 범위를 검토한다. 불필요한 빌드·테스트를 반복하지 않는다.
 - 단위/계산, 실제 DB·API 통합, 최종 사용자 흐름 검증을 구분한다. 이전 단계 결과를 이번 실행 결과로 쓰지 않는다.
