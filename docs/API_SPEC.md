@@ -385,9 +385,18 @@ null
 
 | 쿼리 파라미터 | 규칙 |
 |---|---|
-| `q` | 필수이며 앞뒤 공백을 제외하고 1자 이상이어야 합니다. 제목과 아티스트를 대상으로 대소문자를 구분하지 않는 부분 일치 검색을 수행하며, 앞부분이 일치하는 결과를 먼저 반환합니다. |
+| `q` | 필수이며 앞뒤 공백을 제외하고 1자 이상이어야 합니다. 제목과 아티스트를 대상으로 부분 일치 검색을 수행합니다. 대소문자, 전각과 반각, 연속된 공백의 차이는 무시합니다. |
 | `limit` | 기본값은 20이며 최대 50입니다. |
 | `offset` | 기본값은 0입니다. |
+
+결과는 일치 정도에 따라 아래 순서로 정렬됩니다. 같은 단계 안에서는 재생 수(`playCount`)가 많은 순이며, 재생 수도 같으면 곡 ID순입니다.
+
+1. 제목이 검색어와 같은 곡
+2. 참여 아티스트 중 한 명의 이름이 검색어와 같은 곡
+3. 제목이 검색어로 시작하는 곡
+4. 참여 아티스트 중 한 명의 이름이 검색어로 시작하는 곡
+5. 제목에 검색어가 들어 있는 곡
+6. 아티스트에 검색어가 들어 있는 곡
 
 유의 사항은 다음과 같습니다.
 - 검색 대상인 "전체 곡"은 Spotify 전체가 아니라 **분석이 완료된 곡**을 의미합니다. 검색 결과가 없으면 "등록되지 않은 곡입니다"와 같은 안내 문구를 표시해 주십시오.
@@ -406,21 +415,6 @@ null
   "total": 42,
   "tracks": [
     {
-      "id": "02wk5BttM0QL38ERjLPQJB",
-      "title": "Cool With You",
-      "artist": "NewJeans",
-      "artistIds": ["6HvZYsbFfjnjFrWF950C9d"],
-      "duration": 147880,
-      "playCount": 304160031,
-      "albumId": "4N1fROq2oeyLGAlQ1C1j18",
-      "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
-      "previewUrl": "https://p.scdn.co/mp3-preview/598e05a7fd20278aca5477e1993b252e8fc97daf",
-      "valence": 0.1116,
-      "arousal": 0.1744,
-      "requestStatus": "blacklisted",
-      "myRating": 1
-    },
-    {
       "id": "0a4MMyCrzT0En247IhqZbD",
       "title": "Hype Boy",
       "artist": "NewJeans",
@@ -434,6 +428,21 @@ null
       "arousal": 0.9168,
       "requestStatus": "out-of-catalog",
       "myRating": -1
+    },
+    {
+      "id": "02wk5BttM0QL38ERjLPQJB",
+      "title": "Cool With You",
+      "artist": "NewJeans",
+      "artistIds": ["6HvZYsbFfjnjFrWF950C9d"],
+      "duration": 147880,
+      "playCount": 304160031,
+      "albumId": "4N1fROq2oeyLGAlQ1C1j18",
+      "albumThumbUrl": "https://i.scdn.co/image/ab67616d000048510744690248ef3ba7b776ea7b",
+      "previewUrl": "https://p.scdn.co/mp3-preview/598e05a7fd20278aca5477e1993b252e8fc97daf",
+      "valence": 0.1116,
+      "arousal": 0.1744,
+      "requestStatus": "blacklisted",
+      "myRating": 1
     }
   ]
 }

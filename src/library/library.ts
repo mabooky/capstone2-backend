@@ -16,7 +16,12 @@ export interface Library {
     getTrack(id: string): Track | undefined;
     getAlbum(id: string): Album | undefined;
     getArtist(id: string): Artist | undefined;
-    /** 제목과 아티스트에서 검색어를 찾습니다. 검색어로 시작하는 곡을 먼저 돌려줍니다. */
+    /**
+     * 제목과 아티스트에서 검색어를 찾습니다. 일치 정도에 따라 아래 단계 순으로 돌려주며, 같은 단계에서는 재생 수가 많은 순, 같으면 곡 ID순입니다.
+     * 1. 제목이 검색어와 같음 2. 참여 아티스트 중 한 명의 이름이 검색어와 같음 3. 제목이 검색어로 시작
+     * 4. 참여 아티스트 중 한 명의 이름이 검색어로 시작 5. 제목에 검색어가 들어 있음 6. 아티스트에 검색어가 들어 있음
+     * 비교할 때는 대소문자, 전각과 반각(NFKC), 연속된 공백의 차이를 무시합니다.
+     */
     searchTracks(query: string, limit: number, offset: number): { total: number; tracks: Track[] };
 }
 
@@ -82,6 +87,31 @@ function toArtist(row: ArtistRow): Artist {
     };
 }
 
+/** 검색에서 비교할 수 있도록 문자열을 정규화합니다. NFKC로 바꾸고 소문자로 만든 뒤, 연속된 공백을 하나로 줄이고 앞뒤 공백을 지웁니다. */
+function normalize(text: string): string {
+    return text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/** 검색에 쓰려고 곡마다 미리 정규화해 둔 문자열입니다. */
+type SearchKey = {
+    title: string;
+    /** 참여 아티스트 각각의 이름입니다. 아티스트 라이브러리에 없는 아티스트는 빠집니다. */
+    artistNames: string[];
+    /** 참여 아티스트 이름을 ', '로 이은 표시용 문자열입니다. */
+    artist: string;
+};
+
+/** 곡이 검색어와 얼마나 일치하는지 단계(1~6)로 돌려줍니다. 작을수록 더 잘 일치하며, 일치하지 않으면 undefined입니다. */
+function matchTier(key: SearchKey, needle: string): number | undefined {
+    if (key.title === needle) return 1;
+    if (key.artistNames.some(name => name === needle)) return 2;
+    if (key.title.startsWith(needle)) return 3;
+    if (key.artistNames.some(name => name.startsWith(needle))) return 4;
+    if (key.title.includes(needle)) return 5;
+    if (key.artist.includes(needle)) return 6;
+    return undefined;
+}
+
 /**
  * tracks_v5, albums_v5, artists_v5의 행으로 메모리 라이브러리를 만듭니다. DB에는 접속하지 않습니다.
  * 곡의 좌표가 올바르지 않거나 곡 ID가 겹치면 오류를 던집니다. tracks_v5의 제약상 생길 수 없는 경우이므로, 생겼다면 곡 데이터를 잘못 올린 것입니다.
@@ -97,7 +127,14 @@ export function createLibraryFrom(
     const artists = artistRows.map(toArtist).sort(byId);
     const albumById = new Map(albums.map(album => [album.id, album]));
     const artistById = new Map(artists.map(artist => [artist.id, artist]));
-    const searchTexts = tracks.map(track => `${track.title}\n${track.artist}`.toLowerCase());
+    const searchKeys: SearchKey[] = tracks.map(track => ({
+        title: normalize(track.title),
+        artistNames: track.artistIds.flatMap(id => {
+            const artist = artistById.get(id);
+            return artist === undefined ? [] : [normalize(artist.name)];
+        }),
+        artist: normalize(track.artist),
+    }));
 
     return {
         tracks,
@@ -117,18 +154,16 @@ export function createLibraryFrom(
         },
 
         searchTracks(query: string, limit: number, offset: number): { total: number; tracks: Track[] } {
-            const needle = query.trim().toLowerCase();
+            const needle = normalize(query);
             if (needle === '') return { total: 0, tracks: [] };
-            const startsWithNeedle: Track[] = [];
-            const containsNeedle: Track[] = [];
+            const matches: { track: Track; tier: number }[] = [];
             for (let i = 0; i < tracks.length; i++) {
-                if (!searchTexts[i].includes(needle)) continue;
-                const track = tracks[i];
-                const isPrefix = track.title.toLowerCase().startsWith(needle) || track.artist.toLowerCase().startsWith(needle);
-                (isPrefix ? startsWithNeedle : containsNeedle).push(track);
+                const tier = matchTier(searchKeys[i], needle);
+                if (tier !== undefined) matches.push({ track: tracks[i], tier });
             }
-            const matches = startsWithNeedle.concat(containsNeedle);
-            return { total: matches.length, tracks: matches.slice(offset, offset + limit) };
+            // tracks가 ID순이고 sort는 안정 정렬이므로, 단계와 재생 수가 같은 곡은 ID순으로 남습니다.
+            matches.sort((a, b) => a.tier - b.tier || b.track.playCount - a.track.playCount);
+            return { total: matches.length, tracks: matches.slice(offset, offset + limit).map(match => match.track) };
         },
     };
 }
